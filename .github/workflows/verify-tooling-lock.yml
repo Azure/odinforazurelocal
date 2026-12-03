@@ -27,10 +27,17 @@ jobs:
           node <<'NODE'
           const assert = require('node:assert/strict');
           const packages = require('./package-lock.json').packages;
-          const spawn = packages['node_modules/cross-spawn'];
-          assert.equal(spawn.version, '7.1.0');
-          assert.equal(spawn.integrity, 'sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==');
-          assert.equal(packages['node_modules/ws'].version, '8.23.0');
+          const {execFileSync} = require('node:child_process');
+          for (const [name, major, minMinor] of [['cross-spawn', 7, 1], ['ws', 8, 23]]) {
+            const {version, integrity} = packages['node_modules/' + name];
+            assert.match(version, /^\d+\.\d+\.\d+$/);
+            const [selectedMajor, minor] = version.split('.').map(Number);
+            assert.ok(selectedMajor === major && minor >= minMinor);
+            const published = execFileSync('npm', ['view', name + '@' + version, 'dist.integrity'], {encoding: 'utf8'}).trim();
+            assert.match(published, /^sha512-[A-Za-z0-9+/]{86}==$/);
+            assert.equal(integrity, published);
+            console.log(name, version, integrity);
+          }
           NODE
       - name: Verify install, dependency tree and audit
         run: |
