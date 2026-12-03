@@ -1,0 +1,21 @@
+name: Check cross-spawn registry integrity
+
+on:
+  push:
+    branches: [Release]
+    paths: ['.github/workflows/cross-spawn-integrity.yml']
+
+permissions: {}
+
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read published cross-spawn 7.1.0 SHA-512
+        shell: bash
+        run: |
+          set -euo pipefail
+          integrity=$(npm view cross-spawn@7.1.0 dist.integrity --prefer-online --fetch-retries=1)
+          [[ "$integrity" =~ ^sha512-[A-Za-z0-9+/]{86}==$ ]]
+          printf 'cross-spawn@7.1.0 %s\n' "$integrity"
