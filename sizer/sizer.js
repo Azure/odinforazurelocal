@@ -1847,7 +1847,7 @@ function getMinimumFitHardwareNote(hwConfig) {
     return '<strong><span class="sizing-note-advisory">Advisory</span> - minimum-fit hardware:</strong> This configuration is sized to satisfy the entered workloads and selected growth buffer, not as a new-hardware procurement baseline. The per-machine specification is below the planning caveat threshold (' + lowDimensions.join(' and ') + '; threshold: ' + ENTERPRISE_CAVEAT_MIN_CORES_PER_NODE + ' physical cores and ' + ENTERPRISE_CAVEAT_MIN_MEMORY_GB + ' GB memory). Consider likely additional workloads, model throughput and concurrency, future expansion, and OEM-validated configurations before purchasing hardware. Increase Allow for Future Growth or manually select more CPU or memory where appropriate.';
 }
 
-const ARB_MEMORY_OVERHEAD_GB = 8;       // Azure Resource Bridge (ARB) appliance VM memory per cluster
+const ARB_MEMORY_OVERHEAD_GB = 16;      // 8 GB steady-state ARB VM + 8 GB replacement VM during solution updates
 const ARB_VCPU_OVERHEAD = 4;            // Azure Resource Bridge (ARB) appliance VM vCPUs per cluster
 const INFRASTRUCTURE_VOLUME_GB = 256;
 const CLUSTER_PERFORMANCE_HISTORY_VOLUME_GB = 20;
@@ -3711,7 +3711,7 @@ const FOUNDRY_OPERATOR_VCPU = 2;
 const FOUNDRY_OPERATOR_MEM_GB = 4;
 
 // Agentic Retrieval fixed sizing constants. Agentic Retrieval (Azure Arc-enabled Kubernetes
-// extension, Preview) runs on a 3-node AKS Arc control plane plus separate
+// extension) runs on a 3-node AKS Arc control plane plus separate
 // CPU and embedding-GPU node pools. Per Microsoft's published minimum hardware
 // requirements (https://learn.microsoft.com/azure/azure-arc/agents-tools-foundry-local/requirements):
 //   All modes: 3+ CPU VMs at minimum 8 vCPU / 32 GB each (D8s_v3)
@@ -3935,7 +3935,7 @@ function migrateAiGpuWorkloads(data) {
 }
 
 // Video Indexer enabled by Arc fixed sizing constants. Video Indexer (Azure
-// Arc-enabled Kubernetes extension, Preview) runs on a 3-node AKS Arc control
+// Arc-enabled Kubernetes extension) runs on a 3-node AKS Arc control
 // plane plus a dedicated worker node pool. Per Microsoft's published minimum
 // hardware requirements (https://learn.microsoft.com/azure/azure-video-indexer/arc/azure-video-indexer-enabled-by-arc-overview#minimum-hardware-requirements):
 //   Minimum:     1 worker node, 32 cores / 64 GB RAM / 50 GB storage (cluster-wide)
@@ -4499,7 +4499,7 @@ function showAddWorkloadModal(type) {
             body.innerHTML = getVideoIndexerModalContent();
             break;
         case 'ghel':
-            title.textContent = 'Add GitHub Enterprise Local (Preview)';
+            title.textContent = 'Add GitHub Enterprise Local';
             body.innerHTML = getGhelModalContent();
             updateGhelTierDescription();
             break;
@@ -4789,14 +4789,15 @@ function getFoundryModalContent() {
                 <span>Help sizing Foundry Local</span>
             </button>
         </div>
-        <div style="margin-bottom: 12px; padding: 8px 12px; background: rgba(245, 158, 11, 0.12); border-left: 3px solid var(--accent-orange); border-radius: 6px; font-size: 12px; color: var(--text-secondary);">
-            <strong style="color: var(--accent-orange);">Preview</strong> &mdash; Foundry Local on Azure Local is available by request during preview. <a href="https://aka.ms/FoundryLocalAzure_PreviewRequest" target="_blank" style="color: var(--link-color);">Request preview deployment access</a>.
+        <div style="margin-bottom: 12px; padding: 8px 12px; background: var(--subtle-bg); border-left: 3px solid var(--accent-blue); border-radius: 6px; font-size: 12px; color: var(--text-secondary);">
+            <strong>Generally available</strong> &mdash; Foundry Local on Azure Local runs AI model inference on AKS Arc. Content safety guardrails and ARM64 workload support remain in preview.
         </div>
         <div style="margin-bottom: 16px; padding: 10px 12px; background: var(--subtle-bg); border-radius: 8px; font-size: 12px; color: var(--text-secondary);">
             <div style="margin-bottom: 4px;"><span style="margin-right: 4px;">\uD83D\uDCD6</span><a href="https://learn.microsoft.com/en-us/azure/azure-sovereign-clouds/private/foundry-local/what-is-foundry-local-on-azure-local" target="_blank" style="color: var(--link-color);">What is Foundry Local on Azure Local?</a></div>
+            <div style="margin-bottom: 4px;"><span style="margin-right: 4px;">\uD83D\uDCE2</span><a href="https://techcommunity.microsoft.com/blog/azurearcblog/whats-new-with-sovereign-private-cloud-at-microsoft-ignite-2026/4573886" target="_blank" rel="noopener noreferrer" style="color: var(--link-color);">Ignite 2026: Foundry Local and GitHub Enterprise Local general availability</a></div>
             <div style="margin-bottom: 4px;"><span style="margin-right: 4px;">\uD83D\uDCDA</span><a href="https://learn.microsoft.com/en-us/azure/azure-sovereign-clouds/private/azure-local/ai-workloads-overview" target="_blank" style="color: var(--link-color);">AI workloads on Azure Local (overview)</a></div>
             <div style="margin-bottom: 4px;"><span style="margin-right: 4px;">\uD83D\uDCE2</span><a href="https://aka.ms/build26blog" target="_blank" style="color: var(--link-color);">Build 2026: Foundry Local on Azure Local announcement</a></div>
-            <div style="margin-bottom: 4px;"><span style="margin-right: 4px;">\uD83E\uDDE0</span><a href="https://aka.ms/FoundryLoca_Techcommunity_Build_blog" target="_blank" style="color: var(--link-color);">Multi-node inference, vLLM &amp; expanded model catalog</a></div>
+            <div style="margin-bottom: 4px;"><span style="margin-right: 4px;">\uD83E\uDDE0</span><a href="https://techcommunity.microsoft.com/blog/azurearcblog/scale-on-prem-ai-with-foundry-local-on-azure-local-multi-node-inference-and-vllm/4516692" target="_blank" rel="noopener noreferrer" style="color: var(--link-color);">Multi-node inference, vLLM &amp; expanded model catalog</a></div>
             <div style="margin-bottom: 4px;"><span style="margin-right: 4px;">\uD83D\uDE80</span><a href="https://techcommunity.microsoft.com/blog/azurearcblog/your-first-model-deployment-on-foundry-local-on-azure-local-from-catalog-to-infe/4520640" target="_blank" style="color: var(--link-color);">Foundry Local on Azure Local: from model catalog to inferencing in 10 minutes</a></div>
             <div><span style="margin-right: 4px;">\uD83E\uDD16</span><a href="https://aka.ms/AgentsAndToolsBuildBlog2026" target="_blank" style="color: var(--link-color);">Agentic Retrieval, Knowledge &amp; Chat UI in Foundry Local</a></div>
         </div>
@@ -4929,12 +4930,13 @@ function onFoundryEngineChange() {
 function getEdgeRagModalContent() {
     const defaults = WORKLOAD_DEFAULTS.edgerag;
     return `
-        <div style="margin-bottom: 12px; padding: 8px 12px; background: rgba(245, 158, 11, 0.12); border-left: 3px solid var(--accent-orange); border-radius: 6px; font-size: 12px; color: var(--text-secondary);">
-            <strong style="color: var(--accent-orange);">Preview</strong> &mdash; Agentic Retrieval Preview, enabled by Azure Arc, packages a turnkey Retrieval Augmented Generation pipeline (LLM + embeddings + vector DB) on AKS Arc.
+        <div style="margin-bottom: 12px; padding: 8px 12px; background: var(--subtle-bg); border-left: 3px solid var(--accent-blue); border-radius: 6px; font-size: 12px; color: var(--text-secondary);">
+            <strong>Generally available</strong> &mdash; Agentic Retrieval in Agents and Tools with Foundry Local provides document ingestion, indexing and retrieval on AKS Arc. Agent Service, managed knowledge-base connections, SQL knowledge sources and disconnected operations remain in preview.
         </div>
         <div style="margin-bottom: 16px; padding: 10px 12px; background: var(--subtle-bg); border-radius: 8px; font-size: 12px; color: var(--text-secondary);">
             <div style="margin-bottom: 4px;"><span style="margin-right: 4px;">\uD83D\uDCD6</span><a href="https://learn.microsoft.com/en-us/azure/azure-arc/agents-tools-foundry-local/overview" target="_blank" style="color: var(--link-color);">Agentic Retrieval and Agents and Tools with Foundry Local overview</a></div>
-            <div><span style="margin-right: 4px;">\uD83D\uDCDA</span><a href="https://learn.microsoft.com/en-us/azure/azure-arc/agents-tools-foundry-local/requirements" target="_blank" style="color: var(--link-color);">Requirements for Agentic Retrieval in Foundry Local</a></div>
+            <div style="margin-bottom: 4px;"><span style="margin-right: 4px;">\uD83D\uDCDA</span><a href="https://learn.microsoft.com/en-us/azure/azure-arc/agents-tools-foundry-local/requirements" target="_blank" style="color: var(--link-color);">Requirements for Agentic Retrieval in Foundry Local</a></div>
+            <div><span style="margin-right: 4px;">\uD83D\uDCE2</span><a href="https://learn.microsoft.com/en-us/azure/azure-arc/agents-tools-foundry-local/release-notes#november-2026" target="_blank" rel="noopener noreferrer" style="color: var(--link-color);">General availability and preview feature status</a></div>
         </div>
         <div class="form-group">
             <label>Workload Name</label>
@@ -4945,9 +4947,9 @@ function getEdgeRagModalContent() {
                 <span class="info-icon" title="Combined includes knowledge retrieval and agents. Knowledge only omits the agentic layer. Agentic only uses an existing knowledge source and does not deploy embedding GPU workers.">ⓘ</span>
             </label>
             <select id="edgerag-deployment-mode" onchange="updateEdgeRagConfiguration()">
-                <option value="combined" selected>Combined &mdash; knowledge + agentic</option>
+                <option value="combined" selected>Combined &mdash; knowledge + agentic (Agent Service preview)</option>
                 <option value="knowledge">Knowledge only</option>
-                <option value="agentic">Agentic only</option>
+                <option value="agentic">Agentic only (Agent Service preview)</option>
             </select>
             <span class="hint" id="edgerag-mode-desc">Combined: 3 CPU workers plus 2 embedding GPU workers.</span>
         </div>
@@ -5033,7 +5035,7 @@ function updateEdgeRagConfiguration() {
     }
 }
 
-// GitHub Enterprise Local (Preview) modal.
+// GitHub Enterprise Local modal.
 // Sizing is driven by the official GHES "Minimum recommended requirements"
 // table (current GHES 3.21 docs), selected via an active-seat-count tier dropdown.
 // The basic HA toggle adds 1 replica (primary + 1). An optional Advanced
@@ -5060,8 +5062,8 @@ function getGhelModalContent() {
         advancedReplicaOptions += '<option value="' + r + '">' + label + '</option>';
     }
     return `
-        <div style="margin-bottom: 12px; padding: 8px 12px; background: rgba(245, 158, 11, 0.12); border-left: 3px solid var(--accent-orange); border-radius: 6px; font-size: 12px; color: var(--text-secondary);">
-            <strong style="color: var(--accent-orange);">Public Preview</strong> &mdash; GitHub Enterprise Local (GHEL) delivers GitHub Enterprise Server (GHES) as a prebuilt VM image on Azure Local, so you can run source control, Actions CI/CD, Packages, and DevSecOps fully on-prem in sovereign or disconnected environments.
+        <div style="margin-bottom: 12px; padding: 8px 12px; background: var(--subtle-bg); border-left: 3px solid var(--accent-blue); border-radius: 6px; font-size: 12px; color: var(--text-secondary);">
+            <strong>Generally available</strong> &mdash; GitHub Enterprise Local (GHEL) delivers GitHub Enterprise Server (GHES) as a prebuilt VM image on Azure Local, so you can run source control, Actions CI/CD, Packages, and DevSecOps fully on-prem in sovereign or disconnected environments.
         </div>
         <div style="margin-bottom: 16px; padding: 10px 12px; background: var(--subtle-bg); border-radius: 8px; font-size: 12px; color: var(--text-secondary); line-height: 1.5;">
             <div style="margin-bottom: 6px;">
@@ -5072,7 +5074,7 @@ function getGhelModalContent() {
             </div>
             <div>
                 <span style="margin-right: 4px;">\uD83D\uDCDD</span>
-                <a href="https://forms.office.com/pages/responsepage.aspx?id=v4j5cvGGr0GRqy180BHbRw9dxZ_D1b1FnjqEPJdlIB5UQTUxRUhUWExXNFQzNFRRSUJDVDFTSkFINC4u&origin=lprLink&route=shorturl" target="_blank" rel="noopener" style="color: var(--link-color);">Prepare for public preview onboarding</a>
+                <a href="https://learn.microsoft.com/en-us/azure/azure-sovereign-clouds/private/github-local/github-local-get-started" target="_blank" rel="noopener noreferrer" style="color: var(--link-color);">Plan and deploy GitHub Enterprise Local</a>
             </div>
         </div>
         <div class="form-group">
@@ -5189,8 +5191,8 @@ function updateGhelTierDescription() {
 function getVideoIndexerModalContent() {
     const defaults = WORKLOAD_DEFAULTS.videoindexer;
     return `
-        <div style="margin-bottom: 12px; padding: 8px 12px; background: rgba(245, 158, 11, 0.12); border-left: 3px solid var(--accent-orange); border-radius: 6px; font-size: 12px; color: var(--text-secondary);">
-            <strong style="color: var(--accent-orange);">Preview / gated</strong> &mdash; Azure AI Video Indexer enabled by Arc runs video and audio analysis (transcription, translation, OCR, object/scene detection, summarization with Phi) on AKS Arc. Subscription must be approved via the <a href="https://aka.ms/vi-register" target="_blank" style="color: var(--accent-orange);">gated services application form</a>.
+        <div style="margin-bottom: 12px; padding: 8px 12px; background: var(--subtle-bg); border-left: 3px solid var(--accent-blue); border-radius: 6px; font-size: 12px; color: var(--text-secondary);">
+            <strong>Generally available / gated access</strong> &mdash; Azure AI Video Indexer enabled by Arc runs video and audio analysis (transcription, translation, OCR, object/scene detection, summarization with Phi) on AKS Arc. Subscription must be approved via the <a href="https://aka.ms/vi-register" target="_blank" style="color: var(--link-color);">gated services application form</a>.
         </div>
         <div style="margin-bottom: 16px; padding: 10px 12px; background: var(--subtle-bg); border-radius: 8px; font-size: 12px; color: var(--text-secondary);">
             <span style="margin-right: 4px;">\uD83D\uDCD6</span>
@@ -5713,7 +5715,7 @@ function editWorkload(id) {
             updateVideoIndexerConfiguration();
             break;
         case 'ghel': {
-            title.textContent = 'Edit GitHub Enterprise Local (Preview)';
+            title.textContent = 'Edit GitHub Enterprise Local';
             body.innerHTML = getGhelModalContent();
             document.getElementById('workload-name').value = w.name;
             const tierKey = GHEL_TIERS[w.tier] ? w.tier : 'up-to-1000';
@@ -7083,7 +7085,7 @@ function calculateRequirements(options) {
             'deducting host and Azure Resource Bridge reservations, and applying the selected vCPU ratio.';
         document.getElementById('per-node-overhead').textContent =
             'Demand-based requirements include the growth-adjusted workload totals above, ' +
-            ARB_VCPU_OVERHEAD + ' vCPUs / ' + ARB_MEMORY_OVERHEAD_GB + ' GB for Azure Resource Bridge per instance, and ' +
+            ARB_VCPU_OVERHEAD + ' steady-state vCPUs / ' + ARB_MEMORY_OVERHEAD_GB + ' GB for Azure Resource Bridge per instance (8 GB steady-state + 8 GB during solution updates), and ' +
             computeRequirements.hostCores + ' physical cores / ' + computeRequirements.hostMemoryGB +
             ' GB reserved per machine for the selected hardware. Sized means the hardware selected in Hardware Configuration; it can exceed requirements for supported hardware options, platform minimums, and utilization headroom.';
 
@@ -7928,10 +7930,11 @@ function updateSizingNotes(nodeCount, totalVcpus, totalMemory, totalStorage, res
         }
 
         // Azure Local platform volumes + ARB appliance note
+        const arbApplianceNote = 'Azure Resource Bridge (ARB) appliance VM reserves 8 GB memory and ' + ARB_VCPU_OVERHEAD + ' vCPUs per cluster for steady-state running, and requires 8 GB of additional memory during solution updates. During the MocArb role step, a new 8 GB ARB VM is created before the existing VM is removed. Sizer reserves ' + ARB_MEMORY_OVERHEAD_GB + ' GB total ARB memory per instance to allow for this overlap.';
         if (clusterType === 'disaggregated') {
-            notes.push('Disaggregated SAN storage requirement includes 256 GB for the Infrastructure_1 volume and 20 GB for the Cluster Performance History volume (276 GB total, once per instance), in addition to workload storage. Azure Resource Bridge (ARB) appliance VM reserves ' + ARB_MEMORY_OVERHEAD_GB + ' GB memory and ' + ARB_VCPU_OVERHEAD + ' vCPUs per cluster.');
+            notes.push('Disaggregated SAN storage requirement includes 256 GB for the Infrastructure_1 volume and 20 GB for the Cluster Performance History volume (276 GB total, once per instance), in addition to workload storage. ' + arbApplianceNote);
         } else {
-            notes.push('Infrastructure overhead: 256 GB for the Infrastructure_1 volume and 20 GB for the Cluster Performance History volume (276 GB total) have been deducted from the overall usable storage. Azure Resource Bridge (ARB) appliance VM reserves ' + ARB_MEMORY_OVERHEAD_GB + ' GB memory and ' + ARB_VCPU_OVERHEAD + ' vCPUs per cluster.');
+            notes.push('Infrastructure overhead: 256 GB for the Infrastructure_1 volume and 20 GB for the Cluster Performance History volume (276 GB total) have been deducted from the overall usable storage. ' + arbApplianceNote);
         }
 
         // S2D Resiliency Repair note (skip for disaggregated — no S2D)
@@ -8064,6 +8067,16 @@ function updateHostOverheadBreakdown(hwConfig, clusterType) {
     html += `<tr style="border-top: 1px solid rgba(148,163,184,0.3);"><td style="padding: 4px 8px 2px 0; font-weight: 600;">Reserved per machine = max(of the two)</td><td style="text-align: right; padding: 4px 0 2px; font-weight: 600;">${coresReserved} core${coresReserved === 1 ? '' : 's'}</td></tr>`;
     html += '</table>';
 
+    html += '<div style="font-weight: 600; margin: 10px 0 4px;">Per-instance Azure Resource Bridge (ARB) reservation</div>';
+    html += '<table style="border-collapse: collapse; font-size: 12px; width: 100%; max-width: 520px;">';
+    html += '<tr><td style="padding: 2px 8px 2px 0;">Steady-state appliance VM memory</td><td style="text-align: right; padding: 2px 0;">8 GB</td></tr>';
+    html += '<tr><td style="padding: 2px 8px 2px 0;">Additional memory during solution updates</td><td style="text-align: right; padding: 2px 0;">8 GB</td></tr>';
+    html += `<tr><td style="padding: 4px 8px 2px 0; font-weight: 600;">Total ARB memory reserved per instance (8 + 8)</td><td style="text-align: right; padding: 4px 0 2px; font-weight: 600;">${ARB_MEMORY_OVERHEAD_GB} GB</td></tr>`;
+    html += `<tr><td style="padding: 2px 8px 2px 0;">Steady-state appliance VM CPU</td><td style="text-align: right; padding: 2px 0;">${ARB_VCPU_OVERHEAD} vCPUs</td></tr>`;
+    html += '</table>';
+    html += '<div style="font-size: 11px; margin-top: 4px;">During the MocArb role step, solution updates create a new 8 GB ARB VM before removing the existing VM. This update headroom is separate from the per-machine host OS reservation and is reserved once per instance, not once per machine or workload.</div>';
+    html += `<div style="font-size: 11px; margin-top: 4px;">Workload-available memory = effective machines × (memory per machine − host memory reserved per machine) − ${ARB_MEMORY_OVERHEAD_GB} GB ARB. Workload growth does not multiply this ARB reservation.</div>`;
+
     // Assumptions + public references
     html += '<div style="font-weight: 600; margin: 10px 0 4px;">Assumptions</div>';
     html += '<ul style="margin: 0 0 4px 16px; padding: 0; font-size: 12px;">';
@@ -8074,7 +8087,7 @@ function updateHostOverheadBreakdown(hwConfig, clusterType) {
     html += '<li>Reserved capacity is excluded from workload-available vCPU and memory in all sizing calculations on this page.</li>';
     html += '</ul>';
     html += '<div style="font-size: 11px; margin-top: 4px;">References: ';
-    html += '<a href="https://learn.microsoft.com/windows-server/virtualization/hyper-v/manage/performance-tuning-for-hyper-v-servers" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue); text-decoration: underline;">Hyper-V performance tuning</a>, ';
+    html += '<a href="https://learn.microsoft.com/en-us/windows-server/administration/performance-tuning/role/hyper-v-server/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue); text-decoration: underline;">Hyper-V performance tuning</a>, ';
     html += '<a href="https://learn.microsoft.com/windows-server/storage/storage-spaces/storage-spaces-direct-hardware-requirements" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue); text-decoration: underline;">S2D hardware requirements</a>, ';
     html += '<a href="https://learn.microsoft.com/azure/azure-local/concepts/system-requirements" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue); text-decoration: underline;">Azure Local system requirements</a>.';
     html += '</div>';

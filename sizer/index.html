@@ -101,29 +101,25 @@
                         </span>
                         <span>Azure Virtual Desktop</span>
                     </button>
-                    <button class="workload-type-btn" data-workload-type="foundry" onclick="startFoundryWorkload().catch(error => reportUiError(error, 'Opening Foundry Local'))" data-tooltip="Foundry Local on Azure Local (Preview) — locally hosted AI model serving on AKS Arc, with CPU or dedicated GPU workers. Estimate worker capacity and model-cache storage; use the sizing guide to plan model fit and validate performance.">
-                        <span class="workload-preview-badge">Preview</span>
+                    <button class="workload-type-btn" data-workload-type="foundry" onclick="startFoundryWorkload().catch(error => reportUiError(error, 'Opening Foundry Local'))" data-tooltip="Foundry Local on Azure Local — locally hosted AI model serving on AKS Arc, with CPU or dedicated GPU workers. Estimate worker capacity and model-cache storage; use the sizing guide to plan model fit and validate performance.">
                         <span class="workload-icon foundry">
                             <img src="../images/foundry-icon.png" alt="Foundry Local" width="28" height="28">
                         </span>
                         <span>Foundry Local</span>
                     </button>
-                    <button class="workload-type-btn" data-workload-type="edgerag" onclick="showAddWorkloadModal('edgerag')" data-tooltip="Agentic Retrieval (Preview), enabled by Azure Arc — Retrieval Augmented Generation. A turnkey GenAI pipeline that grounds LLM answers in your private document corpus (ingest, embed, vector search, chat). Sized by document corpus size.">
-                        <span class="workload-preview-badge">Preview</span>
+                    <button class="workload-type-btn" data-workload-type="edgerag" onclick="showAddWorkloadModal('edgerag')" data-tooltip="Agentic Retrieval, enabled by Azure Arc — Retrieval Augmented Generation. A GenAI pipeline that grounds LLM answers in your private document corpus (ingest, embed, vector search). Sized by document corpus size. Agent Service and disconnected operations remain in preview.">
                         <span class="workload-icon edgerag">
                             <img src="../images/edge-rag-icon.svg" alt="Agentic Retrieval" width="28" height="28">
                         </span>
                         <span>Agentic Retrieval</span>
                     </button>
-                    <button class="workload-type-btn" data-workload-type="videoindexer" onclick="showAddWorkloadModal('videoindexer')" data-tooltip="Azure AI Video Indexer enabled by Arc (Preview) — extracts insights from video and audio (transcripts, OCR, faces, objects, topics, sentiment) using AI models running on AKS Arc. Sized by Microsoft's published Minimum / Recommended cluster-wide tiers. Gated subscription registration required.">
-                        <span class="workload-preview-badge">Preview</span>
+                    <button class="workload-type-btn" data-workload-type="videoindexer" onclick="showAddWorkloadModal('videoindexer')" data-tooltip="Azure AI Video Indexer enabled by Arc — extracts insights from video and audio (transcripts, OCR, faces, objects, topics, sentiment) using AI models running on AKS Arc. Sized by Microsoft's published Minimum / Recommended cluster-wide tiers. Gated subscription registration required.">
                         <span class="workload-icon videoindexer">
                             <img src="../images/video-indexer-icon.svg" alt="AI Video Indexer" width="28" height="28">
                         </span>
                         <span>AI Video Indexer</span>
                     </button>
-                    <button class="workload-type-btn" data-workload-type="ghel" onclick="showAddWorkloadModal('ghel')" data-tooltip="GitHub Enterprise Local (Public Preview) — GitHub Enterprise Server delivered as a prebuilt VM appliance on Azure Local for on-prem source control, Actions CI/CD, Packages, and DevSecOps in sovereign / disconnected environments. Single VM (PoC) or GHES replica-based HA on Azure Local.">
-                        <span class="workload-preview-badge">Preview</span>
+                    <button class="workload-type-btn" data-workload-type="ghel" onclick="showAddWorkloadModal('ghel')" data-tooltip="GitHub Enterprise Local — GitHub Enterprise Server delivered as a prebuilt VM appliance on Azure Local for on-prem source control, Actions CI/CD, Packages, and DevSecOps in sovereign / disconnected environments. Single VM (PoC) or GHES replica-based HA on Azure Local.">
                         <span class="workload-icon ghel">
                             <img src="../images/github-logo.png" alt="GitHub Enterprise Local" width="28" height="28">
                         </span>

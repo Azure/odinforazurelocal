@@ -49,13 +49,19 @@ A browser-based planning toolkit for Azure Local (formerly Azure Stack HCI). ODI
 
 ## What's New
 
+### Unreleased
+
+- **ARB update headroom** — Reserve 16 GB memory per instance: 8 GB for the running Azure Resource Bridge VM plus 8 GB while solution updates create its replacement. Keep the steady-state 4-vCPU allowance and explain the update overlap in hardware requirements and Sizing Notes.
+- **Published-site link repairs** — Correct outdated documentation targets and section anchors, including report/PowerPoint references and historical release links.
+- **Current workload availability** — Remove obsolete Preview badges for Foundry Local on Azure Local, core Agentic Retrieval, AI Video Indexer enabled by Arc, and GitHub Enterprise Local. Keep feature-specific preview caveats and Video Indexer's gated access requirement; sizing and JSON compatibility are unchanged.
+
 ### Version 0.23.09 - Latest Release
 
 > **3.2 TB and custom Sizer disks, plus a patched development-tool dependency chain.**
 
 - **3.2 TB disks** — Select the size already offered by S2D Calc for Sizer capacity and cache disks, including tiered storage and instance hardware imports.
 - **Custom disk sizes** — Choose Custom to enter 0.1-100 TB for capacity and cache disks, including Hybrid and Mixed All-Flash. Custom capacity stays manually fixed; values survive save/resume, JSON round-trips, and Designer handoff. Invalid active sizes hide sizing results, including S2D volume guidance, until corrected, and retain a distinct keyboard-focus indicator.
-- **Development dependency security** — Update HTML Validate's glob/minimatch chain to address the minimatch denial-of-service advisory in [Dependabot alert 50](https://github.com/Azure/odinforazurelocal/security/dependabot/50), without adding a website runtime dependency.
+- **Development dependency security** — Update HTML Validate's glob/minimatch chain to address the minimatch denial-of-service advisory in [Dependabot alert 50](https://github.com/advisories/GHSA-g3hv-75wg-m249), without adding a website runtime dependency.
 - **Designer, report, and audit hardening** — Render DNS values safely, keep planning text readable in light, dark, and Print Friendly modes, and reject malformed dependency-audit results. Strengthen node-preservation and actual diagram-pixel regressions.
 - **Compatibility unchanged** — Existing disk defaults, sizing formulas, JSON payload shapes, and the independent Sizer payload version remain unchanged.
 
@@ -307,7 +313,7 @@ Enable detailed logging in browser console:
 - Include browser version, OS, screenshot if possible, and steps to reproduce the issue
 - Provide exported config (sanitized) if required to recreate the problem
 
-For detailed contribution guidelines, see [CONTRIBUTING.md](CONTRIBUTING.md).
+For detailed contribution guidelines, see [CONTRIBUTING.md](https://github.com/Azure/odinforazurelocal/blob/main/CONTRIBUTING.md).
 
 ---
 

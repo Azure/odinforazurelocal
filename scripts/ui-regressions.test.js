@@ -92,6 +92,194 @@ async function downloadText(page, button) {
     return fs.readFile(await download.path(), 'utf8');
 }
 
+test('Sizer GA workloads retain scoped caveats through Add, Edit and Delete', { timeout: 120000 }, async t => {
+    await visit(t, '/sizer/?ui=workload-availability', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await page.getByTitle('Reset all workloads and settings', { exact: true }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Reset Sizer', exact: true }).click();
+        const modal = page.locator('#add-workload-modal');
+        for (const type of ['foundry', 'edgerag', 'videoindexer', 'ghel']) {
+            const card = page.locator('[data-workload-type="' + type + '"]');
+            await expect(card.locator('.workload-preview-badge')).toHaveCount(0);
+            await expect(card).not.toHaveAttribute('data-tooltip', /\(Public Preview\)|\(Preview\)/);
+            await card.click();
+            const skip = page.getByRole('button', { name: 'Skip', exact: true });
+            if (await skip.isVisible()) await skip.click();
+            await expect(modal).toBeVisible();
+            await expect(page.locator('#modal-title')).not.toContainText('Preview');
+            await expect(modal).toContainText('Generally available');
+            await expect(modal.locator('a[href*="PreviewRequest"], a[href*="forms.office.com"], a[href*="FoundryLoca_Techcommunity_Build_blog"], a[href*="previewMessage"]')).toHaveCount(0);
+            if (type === 'foundry') {
+                await expect(modal).toContainText('Content safety guardrails and ARM64 workload support remain in preview');
+            } else if (type === 'edgerag') {
+                await expect(modal).toContainText('Agent Service, managed knowledge-base connections, SQL knowledge sources and disconnected operations remain in preview');
+                await page.locator('#edgerag-deployment-mode').selectOption('knowledge');
+                await page.locator('#edgerag-deployment-mode').selectOption('combined');
+                await expect(page.locator('#edgerag-deployment-mode option:checked')).toContainText('Agent Service preview');
+            } else if (type === 'videoindexer') {
+                await expect(modal).toContainText('Subscription must be approved');
+                await expect(modal.locator('a[href="https://aka.ms/vi-register"]')).toHaveCount(1);
+            }
+            for (const width of [1280, 768, 375]) {
+                await page.setViewportSize({ width, height: width === 375 ? 667 : 900 });
+                for (let theme = 0; theme < 2; theme++) {
+                    assert.ok(await modal.evaluate(element => element.scrollWidth <= element.clientWidth + 1),
+                        type + ' dialog does not overflow horizontally at ' + width + 'px');
+                    await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
+                    await page.locator('#theme-toggle').click();
+                    await card.click();
+                    await expect(modal).toBeVisible();
+                }
+            }
+            await page.setViewportSize({ width: 1280, height: 900 });
+            await edit(page.locator('#workload-name'), 'Demo GA ' + type);
+            await page.locator('#modal-submit-btn').click();
+            await expect(modal).not.toBeVisible();
+            await expect(page.locator('#workloads-list')).toContainText('Demo GA ' + type);
+            await page.locator('#workloads-list').getByTitle('Edit', { exact: true }).click();
+            await expect(page.locator('#modal-title')).not.toContainText('Preview');
+            await expect(modal).toContainText('Generally available');
+            await expect(page.locator('#workload-name')).toHaveValue('Demo GA ' + type);
+            await page.locator('#modal-submit-btn').click();
+            page.once('dialog', dialog => dialog.accept());
+            await page.locator('#workloads-list').getByTitle('Delete', { exact: true }).click();
+            await expect(page.locator('#workloads-list')).not.toContainText('Demo GA ' + type);
+        }
+        await page.getByRole('button', { name: /What's New/ }).click();
+        const changelog = page.getByRole('dialog', { name: "What's New", exact: true });
+        await expect(changelog).toContainText('Current workload availability');
+        await expect(changelog).toContainText('Unreleased');
+        await changelog.getByRole('button', { name: "Close What's New", exact: true }).click();
+    });
+});
+
+test('Reference architecture GA labels reach rendered guidance and PowerPoint', { timeout: 90000 }, async t => {
+    await visit(t, '/docs/reference-architectures/?ui=workload-availability', async page => {
+        for (const purpose of ['github-enterprise-local', 'foundry-local']) {
+            const card = page.locator('#purpose-grid [data-value="' + purpose + '"]');
+            await expect(card.locator('.purpose-badge')).toHaveCount(0);
+            await card.click();
+            await expect(card).toHaveAttribute('aria-checked', 'true');
+            await expect(page.locator('#preview-notes')).toContainText('generally available');
+            await expect(page.locator('#preview-notes')).not.toContainText('Public Preview');
+            await card.click();
+            await expect(card).toHaveAttribute('aria-checked', 'false');
+            await card.focus();
+            await page.keyboard.press('Space');
+            await expect(card).toHaveAttribute('aria-checked', 'true');
+        }
+        for (const width of [1280, 768, 375]) {
+            await page.setViewportSize({ width, height: width === 375 ? 667 : 900 });
+            for (let theme = 0; theme < 2; theme++) {
+                for (const purpose of ['github-enterprise-local', 'foundry-local']) {
+                    const card = page.locator('#purpose-grid [data-value="' + purpose + '"]');
+                    assert.ok(await card.evaluate(element => element.scrollWidth <= element.clientWidth + 1),
+                        purpose + ' card does not overflow at ' + width + 'px');
+                }
+                await page.locator('#preview-theme-toggle').click();
+            }
+        }
+        const [download] = await Promise.all([
+            page.waitForEvent('download'),
+            page.locator('#download-pptx').click()
+        ]);
+        const JSZip = require(path.resolve('vendor', 'jszip-3.10.1.min.js'));
+        const zip = await JSZip.loadAsync(await fs.readFile(await download.path()));
+        const names = Object.keys(zip.files).filter(name => /^ppt\/(slides|notesSlides)\/.*\.xml$/.test(name));
+        assert.ok(names.length > 0, 'PowerPoint contains slides');
+        const content = (await Promise.all(names.map(name => zip.file(name).async('string')))).join('\n');
+        assert.match(content, /GitHub Enterprise Local is generally available/);
+        assert.match(content, /core Agentic Retrieval are generally available/);
+        assert.match(content, /Agent Service.*remain in preview/);
+        assert.doesNotMatch(content, /Public Preview|\(preview\)/);
+    });
+});
+
+test('Sizer reserves ARB update memory once per instance through sizing and handoff', { timeout: 120000 }, async t => {
+    await visit(t, '/sizer/?ui=arb-update-memory', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await page.locator('#future-growth').selectOption('0');
+        await page.locator('[data-workload-type="vm"]').click();
+        await page.locator('#vm-input-mode').selectOption('total');
+        await edit(page.locator('#workload-name'), 'Demo ARB update headroom');
+        await edit(page.locator('#vm-vcpus'), '16');
+        await edit(page.locator('#vm-memory'), '208');
+        await edit(page.locator('#vm-storage'), '100');
+        await page.locator('#modal-submit-btn').click();
+        await page.locator('#node-memory').selectOption('256');
+        await page.locator('#node-count').selectOption('2');
+        await expect(page.locator('#memory-total')).toHaveText('208');
+        await page.locator('#hardware-breakdown summary').click();
+        await expect(page.locator('#per-node-memory')).toHaveText('256 GB');
+        await expect(page.locator('#per-node-overhead')).toContainText('16 GB for Azure Resource Bridge per instance (8 GB steady-state + 8 GB during solution updates)');
+        await expect(page.locator('#sizing-notes')).toContainText('8 GB memory and 4 vCPUs per cluster for steady-state running');
+        await expect(page.locator('#sizing-notes')).toContainText('MocArb');
+        await page.locator('#host-overhead-section summary').click();
+        const overhead = page.locator('#host-overhead-content');
+        await expect(overhead).toContainText('Total ARB memory reserved per instance (8 + 8)');
+        await expect(overhead).toContainText('16 GB ARB');
+        await expect(overhead).toContainText('before removing the existing VM');
+        for (const width of [1280, 768, 375]) {
+            await page.setViewportSize({ width, height: width === 375 ? 667 : 900 });
+            for (let theme = 0; theme < 2; theme++) {
+                assert.ok(await overhead.evaluate(element => element.scrollWidth <= element.clientWidth + 1),
+                    'ARB explanation does not overflow at ' + width + 'px');
+                await page.locator('#theme-toggle').click();
+            }
+        }
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.locator('#workloads-list').getByTitle('Edit', { exact: true }).click();
+        await edit(page.locator('#vm-memory'), '216');
+        await page.locator('#modal-submit-btn').click();
+        await expect(page.locator('#node-count')).toHaveValue('2');
+        await expect(page.locator('#node-memory')).toHaveValue('256');
+        await expect(page.locator('#per-node-memory')).toHaveText('264 GB');
+        await expect(page.locator('#memory-total')).toHaveText('208');
+        await expect(page.locator('#sizing-notes')).toContainText('exceeds sized memory (256 GB)');
+        await page.locator('#workloads-list').getByTitle('Edit', { exact: true }).click();
+        await edit(page.locator('#vm-memory'), '208');
+        await page.locator('#modal-submit-btn').click();
+        await expect(page.locator('#per-node-memory')).toHaveText('256 GB');
+        await page.locator('#cluster-type').selectOption('single');
+        await expect(page.locator('#node-count')).toHaveValue('1');
+        await expect(page.locator('#memory-total')).toHaveText('208');
+        await expect(page.locator('#per-node-memory')).toHaveText('256 GB');
+        await page.locator('#cluster-type').selectOption('standard');
+        await page.locator('#node-count').selectOption('3');
+        await expect(page.locator('#memory-total')).toHaveText('432');
+        await expect(page.locator('#per-node-memory')).toHaveText('144 GB');
+        await page.locator('#cluster-type').selectOption('disaggregated');
+        const nodes = Number(await page.locator('#node-count').inputValue());
+        await expect(page.locator('#node-memory')).toHaveValue('256');
+        await expect(page.locator('#memory-total')).toHaveText(String(232 * (nodes - 1) - 16));
+        await expect(page.locator('#per-node-memory')).toHaveText((Math.ceil(224 / (nodes - 1)) + 24) + ' GB');
+        await expect(page.locator('#sizing-notes')).toContainText('16 GB total ARB memory per instance');
+        await page.locator('#cluster-type').selectOption('standard');
+        await page.locator('#node-count').selectOption('3');
+        await page.locator('#instance-count').selectOption('4');
+        await expect(page.locator('#multi-instance-summary')).toBeVisible();
+        await expect(page.locator('#memory-total')).toHaveText('432');
+        await expect(page.locator('#per-node-memory')).toHaveText('144 GB');
+        await page.locator('#instance-count').selectOption('1');
+        const word = await downloadText(page, page.getByTitle('Download as Word document', { exact: true }));
+        assert.match(word, /8 GB memory and 4 vCPUs per cluster for steady-state running/);
+        assert.match(word, /8 GB of additional memory during solution updates/);
+        assert.match(word, /16 GB total ARB memory per instance/);
+        await page.getByRole('button', { name: /Configure in Designer/ }).click();
+        await page.locator('#connectivity-choice-overlay').getByRole('button', { name: /^Connected/ }).click();
+        await page.getByRole('button', { name: 'West Europe', exact: true }).click();
+        await page.waitForURL(/from=sizer/);
+        const skip = page.getByRole('button', { name: 'Skip', exact: true });
+        if (await skip.isVisible()) await skip.click();
+        await expect(page.locator('#sizer-import-banner')).toBeVisible();
+        await page.getByRole('button', { name: '💾 Export', exact: true }).click();
+        const designer = JSON.parse(await downloadText(page, page.getByRole('dialog').getByRole('button', { name: 'Export JSON', exact: true })));
+        const notes = JSON.stringify(designer.state.sizerHardware.sizingNotes);
+        assert.match(notes, /MocArb/);
+        assert.match(notes, /16 GB total ARB memory per instance/);
+    });
+});
+
 for (const dismissal of ['Skip', 'Get Started', 'Escape']) {
     test('Designer ' + dismissal + ' preserves Import without a reload', { timeout: 60000 }, async t => {
         await visit(t, '/index.html?ui=designer-first-use', async page => {

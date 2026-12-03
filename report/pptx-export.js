@@ -2145,8 +2145,8 @@
             if (nodes === 3) return BASE + 'three-node-switchless-two-switches-two-links';
             return BASE + 'four-node-switchless-two-switches-two-links';
         }
-        if (nodes === 2) return BASE + 'two-node-switched-two-switches';
-        return BASE + 'three-node-switched-two-switches-no-storage-switches';
+        if (nodes === 2) return BASE + 'choose-network-pattern#two-node-deployment-patterns';
+        return BASE + 'cloud-deployment-network-considerations#decision-5-determine-storage-connectivity';
     }
 
     // Returns a list of bullet strings describing NIC topology: total ports,

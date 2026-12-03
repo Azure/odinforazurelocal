@@ -163,4 +163,4 @@ the build fails, so the published schemas can't silently drift out of date at th
 
 Value-level drift (a new enum value on an existing field, a new per-workload field, an envelope-shape
 change) is not CI-enforced — contributor guidance for those cases lives in
-[`.github/copilot-instructions.md`](../../.github/copilot-instructions.md) (*JSON Schemas* section).
+[`.github/copilot-instructions.md`](https://github.com/Azure/odinforazurelocal/blob/main/.github/copilot-instructions.md) (*JSON Schemas* section).
