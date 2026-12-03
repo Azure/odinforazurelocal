@@ -16,6 +16,7 @@ for the current release decision.
 
 ### Fixed
 
+- **Reference Architectures theme** - Restore the standalone navbar light/dark switch and the saved site theme without changing the diagram's independent theme or export palette.
 - **Capacity Runway ([#326](https://github.com/Azure/odinforazurelocal/issues/326))** - Use the same workload memory capacity as the capacity bar, excluding ARB update headroom before calculating current utilization and years until expansion.
 - **Published-site hyperlinks** - Repair outdated documentation paths, section anchors, and report/PowerPoint reference destinations across the live site and release history. Audit 457 unique URLs and 185 fragments: zero confirmed broken links remain; the two Azure Portal destinations intentionally require authentication.
 

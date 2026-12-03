@@ -8,8 +8,10 @@
     --bg-dark: #000000;
     --card-bg: #111111;
     --card-bg-transparent: rgba(17, 17, 17, 0.95);
-    --text-primary: #ffffff;
-    --text-secondary: #a1a1aa;
+    --dark-text-primary: #ffffff;
+    --dark-text-secondary: #a1a1aa;
+    --text-primary: var(--dark-text-primary);
+    --text-secondary: var(--dark-text-secondary);
     --accent-blue: #0078d4;
     --accent-purple: #8b5cf6;
     --success: #10b981;

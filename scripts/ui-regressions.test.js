@@ -173,6 +173,15 @@ test('Reference architecture GA labels reach rendered guidance and PowerPoint', 
         for (const width of [1280, 768, 375]) {
             await page.setViewportSize({ width, height: width === 375 ? 667 : 900 });
             for (let theme = 0; theme < 2; theme++) {
+                const siteToggle = page.locator('#theme-toggle');
+                const diagramToggle = page.locator('#preview-theme-toggle');
+                const diagramTheme = await diagramToggle.getAttribute('aria-pressed');
+                await siteToggle.focus();
+                await siteToggle.press('Enter');
+                await page.locator('.odin-tab-logo img').evaluate(img => img.decode());
+                await expect(page.locator('body')).toHaveCSS('background-color', theme === 0 ? 'rgb(245, 245, 245)' : 'rgb(0, 0, 0)');
+                await expect(diagramToggle).toHaveAttribute('aria-pressed', diagramTheme);
+                await expect(page.locator('.preview-zoom-btn').first()).toHaveCSS('color', 'rgb(255, 255, 255)');
                 for (const purpose of ['github-enterprise-local', 'foundry-local']) {
                     const card = page.locator('#purpose-grid [data-value="' + purpose + '"]');
                     assert.ok(await card.evaluate(element => element.scrollWidth <= element.clientWidth + 1),
@@ -194,6 +203,15 @@ test('Reference architecture GA labels reach rendered guidance and PowerPoint', 
         assert.match(content, /core Agentic Retrieval are generally available/);
         assert.match(content, /Agent Service.*remain in preview/);
         assert.doesNotMatch(content, /Public Preview|\(preview\)/);
+        await page.locator('#theme-toggle').click();
+        await page.locator('.odin-tab-logo img').evaluate(img => img.decode());
+        await page.reload();
+        await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(245, 245, 245)');
+        await expect(page.locator('.odin-tab-logo img')).toHaveAttribute('src', /\/images\/odin-logo-white-background\.png$/);
+        await page.goto(new URL('../outbound-connectivity/', page.url()).href);
+        await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(245, 245, 245)');
+        await page.locator('#theme-toggle').click();
+        await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
     });
 });
 

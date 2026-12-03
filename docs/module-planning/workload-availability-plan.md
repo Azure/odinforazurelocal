@@ -68,10 +68,9 @@ Do not change sizing, workload IDs, payloads or application version.
   coherent (Foundry 2 nodes, Agentic 4, Video Indexer 2, GitHub 2); phone-width
   GitHub dialog and Designer What's New keyboard/Escape checks passed.
   Reference cards and guidance show GA with scoped preview caveats.
-- Existing, unrelated limitation: the standalone reference page's navigation
-  theme button calls an undefined `toggleTheme`. Its diagram theme button works.
-  Whole-page reference light-theme validation is therefore blocked; no unrelated
-  theme fix is included.
+- Release follow-up: share the standalone documentation theme with Outbound
+  Connectivity to repair the missing navbar handler. Verify both page themes,
+  keyboard activation, persistence, independent diagram colors, and export.
 - Full release matrices and native PowerPoint application review were not run:
   this change is not a release publication or a PowerPoint layout change.
 - Product-link audit: checked 38 unique external links across all seven Sizer

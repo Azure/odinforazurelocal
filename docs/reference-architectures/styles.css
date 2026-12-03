@@ -1021,6 +1021,8 @@
 }
 
 .preview-canvas-wrapper {
+    --text-primary: var(--dark-text-primary);
+    --text-secondary: var(--dark-text-secondary);
     position: relative;
     background:
         radial-gradient(circle at 25% 30%, rgba(0, 120, 212, 0.08) 0%, transparent 60%),
