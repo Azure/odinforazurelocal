@@ -149,6 +149,8 @@ test('Sizer GA workloads retain scoped caveats through Add, Edit and Delete', { 
         const changelog = page.getByRole('dialog', { name: "What's New", exact: true });
         await expect(changelog).toContainText('Current workload availability');
         await expect(changelog).toContainText('Unreleased');
+        await expect(changelog.getByRole('link', { name: '#326', exact: true }))
+            .toHaveAttribute('href', 'https://github.com/Azure/odinforazurelocal/issues/326');
         await changelog.getByRole('button', { name: "Close What's New", exact: true }).click();
     });
 });
