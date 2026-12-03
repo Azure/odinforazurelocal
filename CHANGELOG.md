@@ -4,11 +4,11 @@ All notable changes to Odin for Azure Local (Optimal Deployment and Infrastructu
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 See [Application release numbering](https://github.com/Azure/odinforazurelocal/blob/main/CONTRIBUTING.md#application-release-numbering)
-for the legacy release exceptions and planned transition to calendar versioning.
+for the current release decision.
 
 ---
 
-## [Unreleased]
+## [0.23.10] - Unreleased
 
 ### Security
 
@@ -21,6 +21,7 @@ for the legacy release exceptions and planned transition to calendar versioning.
 
 ### Changed
 
+- **Release numbering** - Retain legacy numbering for this release only. The longer-term numbering convention is undecided; historical releases and Sizer payload version 5 are unchanged.
 - **ARB solution-update memory headroom ([#326](https://github.com/Azure/odinforazurelocal/issues/326))** - Reserve 16 GB of Azure Resource Bridge memory per Azure Local instance: 8 GB steady-state plus 8 GB for the replacement ARB VM created before the existing VM is removed during the MocArb role step. Apply the shared reservation consistently to node/hardware sizing, workload capacity, growth projections and demand-based requirements. Explain the overlap in Physical host compute overhead assumptions/math, Sizing Notes and their existing exports/handoffs. Keep ARB separate from per-machine host OS reserves, retain the steady-state 4-vCPU allowance, preserve manual hardware choices, and keep workload fields and the Sizer JSON format unchanged.
 - **Workload availability** - Remove obsolete Preview badges and blanket preview wording for Foundry Local on Azure Local, core Agentic Retrieval, Azure AI Video Indexer enabled by Arc, and GitHub Enterprise Local across Sizer cards, tooltips, dialogs, and reference architectures (including generated PowerPoint notes). Replace Foundry/GitHub preview-onboarding links with current guidance and repair a Foundry multi-node article short link that redirected to sign-in. Preserve Video Indexer's gated subscription approval and explicitly distinguish preview-only Agent Service, managed knowledge-base connections, SQL knowledge sources, disconnected Agentic Retrieval, and Foundry guardrails/ARM64 support. Product status reviewed against current Microsoft sources on 2026-12-03; sizing calculations, workload identifiers and JSON contracts are unchanged.
 

@@ -69,6 +69,16 @@ function showChangelog() { // eslint-disable-line no-unused-vars
 
             <div style="color: var(--text-primary); line-height: 1.8;">
                 <div style="margin-bottom: 24px; padding: 16px; background: var(--subtle-bg); border-left: 4px solid var(--accent-blue); border-radius: 4px;">
+                    <h4 style="margin: 0 0 8px 0; color: var(--accent-blue);">Version 0.23.10</h4>
+                    <div style="font-size: 13px; color: var(--text-secondary);">Unreleased</div>
+                    <ul style="margin: 8px 0 0 0; padding-left: 20px; font-size: 13px; color: var(--text-secondary);">
+                        <li><strong>ARB update headroom</strong> &mdash; reserve 16 GB memory per instance: 8 GB for the running Azure Resource Bridge VM plus 8 GB while solution updates create its replacement. Capacity Runway excludes this reserve when estimating when expansion is needed. The steady-state allowance remains 4 vCPUs. Fixes <a href="https://github.com/Azure/odinforazurelocal/issues/326" target="_blank" rel="noopener noreferrer">#326</a>.</li>
+                        <li><strong>Development tooling</strong> &mdash; patch the cross-spawn and ws dependencies used for validation. Neither ships with the site.</li>
+                        <li><strong>Published-site link repairs</strong> &mdash; correct outdated documentation targets and section anchors, including report/PowerPoint references and historical release links.</li>
+                    </ul>
+                    <p style="margin: 8px 0 0 0; font-size: 13px; color: var(--text-secondary);"><strong>Current workload availability</strong> &mdash; remove obsolete Preview badges for Foundry Local on Azure Local, core Agentic Retrieval, AI Video Indexer enabled by Arc, and GitHub Enterprise Local. Keep feature-specific preview caveats and Video Indexer's gated access requirement. Sizing calculations and JSON compatibility are unchanged.</p>
+                </div>
+                <div style="margin-bottom: 24px; padding: 16px; background: var(--subtle-bg); border-left: 4px solid var(--accent-blue); border-radius: 4px;">
                     <h4 style="margin: 0 0 8px 0; color: var(--accent-blue);">Version 0.23.09</h4>
                     <div style="font-size: 13px; color: var(--text-secondary);">November 19, 2026</div>
                     <p style="margin: 8px 0 0 0; font-size: 13px; color: var(--text-secondary);">3.2 TB and custom Sizer disks, plus a patched development-tool dependency chain.</p>
@@ -79,14 +89,6 @@ function showChangelog() { // eslint-disable-line no-unused-vars
                         <li><strong>Designer, report, and audit hardening</strong> &mdash; render DNS values safely, keep planning text readable in light, dark, and Print Friendly modes, and reject malformed dependency-audit results. Strengthen node-preservation and actual diagram-pixel regressions.</li>
                         <li><strong>Compatibility unchanged</strong> &mdash; existing disk defaults, sizing formulas, JSON payload shapes, and the independent Sizer payload version stay the same.</li>
                     </ul>
-                </div>
-                <div style="margin-bottom: 24px; padding: 16px; background: var(--subtle-bg); border-left: 4px solid var(--accent-blue); border-radius: 4px;">
-                    <h4 style="margin: 0 0 8px 0; color: var(--accent-blue);">Unreleased</h4>
-                    <ul style="margin: 8px 0 0 0; padding-left: 20px; font-size: 13px; color: var(--text-secondary);">
-                        <li><strong>ARB update headroom</strong> &mdash; reserve 16 GB memory per instance: 8 GB for the running Azure Resource Bridge VM plus 8 GB while solution updates create its replacement. Capacity Runway excludes this reserve when estimating when expansion is needed. The steady-state allowance remains 4 vCPUs. Fixes <a href="https://github.com/Azure/odinforazurelocal/issues/326" target="_blank" rel="noopener noreferrer">#326</a>.</li>
-                        <li><strong>Published-site link repairs</strong> &mdash; correct outdated documentation targets and section anchors, including report/PowerPoint references and historical release links.</li>
-                    </ul>
-                    <p style="margin: 8px 0 0 0; font-size: 13px; color: var(--text-secondary);"><strong>Current workload availability</strong> &mdash; remove obsolete Preview badges for Foundry Local on Azure Local, core Agentic Retrieval, AI Video Indexer enabled by Arc, and GitHub Enterprise Local. Keep feature-specific preview caveats and Video Indexer's gated access requirement. Sizing calculations and JSON compatibility are unchanged.</p>
                 </div>
                 <div style="margin-bottom: 24px; padding: 16px; background: var(--subtle-bg); border-left: 4px solid var(--accent-blue); border-radius: 4px;">
                     <h4 style="margin: 0 0 8px 0; color: var(--accent-blue);">Version 0.23.08</h4>

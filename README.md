@@ -4,7 +4,7 @@
 
 <h1 align="center">ODIN for Azure Local</h1>
 
-## Version 0.23.09 - Available here: https://aka.ms/ODIN
+## Version 0.23.10 - Available here: https://aka.ms/ODIN
 
 A browser-based planning toolkit for Azure Local (formerly Azure Stack HCI). ODIN combines architecture design, workload-based hardware sizing, storage planning, network and switch configuration, reference architectures, and deployment/report outputs. Configuration data is processed locally in the browser.
 
@@ -49,23 +49,12 @@ A browser-based planning toolkit for Azure Local (formerly Azure Stack HCI). ODI
 
 ## What's New
 
-### Unreleased
+### Version 0.23.10 - Unreleased
 
 - **ARB update headroom ([#326](https://github.com/Azure/odinforazurelocal/issues/326))** — Reserve 16 GB memory per instance: 8 GB for the running Azure Resource Bridge VM plus 8 GB while solution updates create its replacement. Capacity Runway excludes this reserve when estimating when expansion is needed. The steady-state allowance remains 4 vCPUs.
+- **Development tooling** — Patch the `cross-spawn` and `ws` dependencies used for validation; neither ships with the site.
 - **Published-site link repairs** — Correct outdated documentation targets and section anchors, including report/PowerPoint references and historical release links.
 - **Current workload availability** — Remove obsolete Preview badges for Foundry Local on Azure Local, core Agentic Retrieval, AI Video Indexer enabled by Arc, and GitHub Enterprise Local. Keep feature-specific preview caveats and Video Indexer's gated access requirement; sizing and JSON compatibility are unchanged.
-
-### Version 0.23.09 - Latest Release
-
-> **3.2 TB and custom Sizer disks, plus a patched development-tool dependency chain.**
-
-- **3.2 TB disks** — Select the size already offered by S2D Calc for Sizer capacity and cache disks, including tiered storage and instance hardware imports.
-- **Custom disk sizes** — Choose Custom to enter 0.1-100 TB for capacity and cache disks, including Hybrid and Mixed All-Flash. Custom capacity stays manually fixed; values survive save/resume, JSON round-trips, and Designer handoff. Invalid active sizes hide sizing results, including S2D volume guidance, until corrected, and retain a distinct keyboard-focus indicator.
-- **Development dependency security** — Update HTML Validate's glob/minimatch chain to address the minimatch denial-of-service advisory in [Dependabot alert 50](https://github.com/advisories/GHSA-g3hv-75wg-m249), without adding a website runtime dependency.
-- **Designer, report, and audit hardening** — Render DNS values safely, keep planning text readable in light, dark, and Print Friendly modes, and reject malformed dependency-audit results. Strengthen node-preservation and actual diagram-pixel regressions.
-- **Compatibility unchanged** — Existing disk defaults, sizing formulas, JSON payload shapes, and the independent Sizer payload version remain unchanged.
-
-Tracked in [#314: 3.2 TB and custom disk sizes](https://github.com/Azure/odinforazurelocal/issues/314).
 
 See [version history](docs/version-history/README.md) for previous release summaries and [CHANGELOG.md](CHANGELOG.md) for the full change record.
 
