@@ -10,6 +10,10 @@ for the legacy release exceptions and planned transition to calendar versioning.
 
 ## [Unreleased]
 
+### Security
+
+- **Development tooling** - Update Puppeteer's `ws` dependency to 8.23.1 for [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr) and ESLint's `cross-spawn` dependency to 7.1.2 for [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m). Neither package ships with the site.
+
 ### Fixed
 
 - **Capacity Runway ([#326](https://github.com/Azure/odinforazurelocal/issues/326))** - Use the same workload memory capacity as the capacity bar, excluding ARB update headroom before calculating current utilization and years until expansion.
