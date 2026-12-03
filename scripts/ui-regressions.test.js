@@ -215,6 +215,31 @@ test('Reference architecture GA labels reach rendered guidance and PowerPoint', 
     });
 });
 
+test('Capacity Runway cannot promise growth when reservations exhaust workload memory', async t => {
+    await visit(t, '/sizer/?ui=no-workload-memory', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await page.locator('[data-workload-type="vm"]').click();
+        await page.locator('#vm-input-mode').selectOption('total');
+        await edit(page.locator('#vm-memory'), '4');
+        await page.locator('#modal-submit-btn').click();
+        await page.locator('#node-count').selectOption('2');
+        await page.locator('#node-memory').selectOption('64');
+        await page.locator('#storage-config').selectOption('hybrid');
+        await page.locator('#cache-disk-count').selectOption('2');
+        await page.locator('#growth-projection-section summary').click();
+        const runway = page.locator('#growth-projection-content');
+        for (const size of ['1.92', '3.84']) {
+            await page.locator('#cache-disk-size').selectOption(size);
+            await expect(page.locator('#memory-total')).toHaveText('0');
+            await expect(runway).toContainText('No workload memory available');
+            await expect(runway).not.toContainText('5+ years');
+        }
+        await page.locator('#node-memory').selectOption('128');
+        await expect(page.locator('#memory-total')).toHaveText('49');
+        await expect(runway).toContainText('5+ years');
+    });
+});
+
 test('Sizer reserves ARB update memory once per instance through sizing and handoff', { timeout: 120000 }, async t => {
     await visit(t, '/sizer/?ui=arb-update-memory', async page => {
         await page.getByRole('button', { name: 'Skip', exact: true }).click();

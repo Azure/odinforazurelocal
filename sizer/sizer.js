@@ -7179,7 +7179,7 @@ function calculateRequirements(options) {
         const hostReservedCores = getHostCpuReservedCores(hwConfig, clusterType);
         const totalAvailableVcpus = Math.max(physicalCoresPerNode - hostReservedCores, 0) * effectiveNodes * vcpuToCore - ARB_VCPU_OVERHEAD;
         const hostOverheadGB = getHostMemoryReservedGB(hwConfig, clusterType); // Azure Local host OS + management overhead per node (S2D-aware + ALDO appliance)
-        const totalAvailableMemory = Math.max((memoryPerNode - hostOverheadGB), 0) * effectiveNodes - ARB_MEMORY_OVERHEAD_GB;
+        const totalAvailableMemory = Math.max((memoryPerNode - hostOverheadGB) * effectiveNodes - ARB_MEMORY_OVERHEAD_GB, 0);
         // Azure Local platform volumes are deducted from usable S2D capacity.
         const platformVolumesUsableTB = AZURE_LOCAL_PLATFORM_VOLUMES_GB / 1024;
         // S2D repair reservation: min(nodeCount, 4) capacity disks reserved from pool raw space
@@ -8115,6 +8115,12 @@ function updateGrowthProjection(rawVcpus, rawMemory, rawStorage, rawGpus, hwConf
     }
 
     // Capacity ceilings — match what the capacity bars use
+    if (rawMemory > 0 && totalMemCap <= 0) {
+        content.innerHTML = '<p style="color: var(--danger);"><strong>No workload memory available.</strong> Host and Azure Resource Bridge reservations leave no memory for current demand. Increase available memory before planning for growth.</p>';
+        section.style.display = '';
+        return;
+    }
+
     const vcpuRatio = getVcpuRatio();
     const clusterType = document.getElementById('cluster-type').value;
     const isDisaggregated = clusterType === 'disaggregated';

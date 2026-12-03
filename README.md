@@ -52,7 +52,7 @@ A browser-based planning toolkit for Azure Local (formerly Azure Stack HCI). ODI
 ### Version 0.23.10 - Unreleased
 
 - **Reference Architectures** — The navbar switches the page between light and dark without changing the diagram theme.
-- **ARB update headroom ([#326](https://github.com/Azure/odinforazurelocal/issues/326))** — Reserve 16 GB memory per instance: 8 GB for the running Azure Resource Bridge VM plus 8 GB while solution updates create its replacement. Capacity Runway excludes this reserve when estimating when expansion is needed. The steady-state allowance remains 4 vCPUs.
+- **ARB update headroom ([#326](https://github.com/Azure/odinforazurelocal/issues/326))** — Reserve 16 GB memory per instance: 8 GB for the running Azure Resource Bridge VM plus 8 GB while solution updates create its replacement. Capacity Runway excludes this reserve and warns if no memory remains for current demand. The steady-state allowance remains 4 vCPUs.
 - **Development tooling** — Patch the `cross-spawn` and `ws` dependencies used for validation; neither ships with the site.
 - **Published-site link repairs** — Correct outdated documentation targets and section anchors, including report/PowerPoint references and historical release links.
 - **Current workload availability** — Remove obsolete Preview badges for Foundry Local on Azure Local, core Agentic Retrieval, AI Video Indexer enabled by Arc, and GitHub Enterprise Local. Keep feature-specific preview caveats and Video Indexer's gated access requirement; sizing and JSON compatibility are unchanged.
