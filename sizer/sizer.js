@@ -7269,7 +7269,7 @@ function calculateRequirements(options) {
         // Update capacity runway projection — passes RAW pre-growth totals so
         // the table can compound Year 1..5 off "Now" without round-tripping
         // through the already-grown totals (which caused drift bug #3).
-        updateGrowthProjection(rawTotalVcpus, rawTotalMemory, rawTotalStorage, rawTotalGpus, hwConfig, effectiveNodes);
+        updateGrowthProjection(rawTotalVcpus, rawTotalMemory, rawTotalStorage, rawTotalGpus, hwConfig, effectiveNodes, totalAvailableMemory);
 
         // Auto-save state after every calculation (skip during initial page load)
         if (!isInitialLoad) {
@@ -8100,7 +8100,7 @@ function updateHostOverheadBreakdown(hwConfig, clusterType) {
 // Inputs are the RAW workload totals (pre-growth-factor) so the table can
 // compound Year 0..5 cleanly without round-tripping through already-grown
 // totals.
-function updateGrowthProjection(rawVcpus, rawMemory, rawStorage, rawGpus, hwConfig, effectiveNodes) {
+function updateGrowthProjection(rawVcpus, rawMemory, rawStorage, rawGpus, hwConfig, effectiveNodes, totalMemCap) {
     const section = document.getElementById('growth-projection-section');
     const content = document.getElementById('growth-projection-content');
     if (!section || !content) return;
@@ -8120,8 +8120,6 @@ function updateGrowthProjection(rawVcpus, rawMemory, rawStorage, rawGpus, hwConf
     const isDisaggregated = clusterType === 'disaggregated';
     const hostReservedCores = getHostCpuReservedCores(hwConfig, clusterType);
     const totalVcpuCap = Math.max(hwConfig.totalPhysicalCores - hostReservedCores, 0) * effectiveNodes * vcpuRatio;
-    const usableMemPerNode = Math.max(hwConfig.memoryGB - getHostMemoryReservedGB(hwConfig, clusterType), 0);
-    const totalMemCap = usableMemPerNode * effectiveNodes;
 
     // Storage cap: read the usable-TB figure the capacity bar shows. For
     // disaggregated the cap is "External SAN" (free text) → parseFloat → NaN
