@@ -52,28 +52,19 @@ For general questions about using ODIN, please open a [Discussion](https://githu
 
 ### Application release numbering
 
-The explicitly requested `0.23.08` targeted fix for issue #309 and `0.23.09`
-Sizer/dependency follow-up are legacy-numbered exceptions. Starting with the
-next release after `0.23.09`, ODIN uses calendar versioning
-(CalVer) in `YY.MM.DD` format: a two-digit year, zero-padded month, and zero-padded
-day based on the actual publication date. For example, 2 October 2026 is
-`26.10.02`, and 1 January 2027 is `27.01.01`. Do not add a leading `0.`.
+The workload availability and ARB headroom release uses `0.23.10`. This is a
+one-release decision, not a commitment to legacy numbering or CalVer for the
+next release. Agree the next version with maintainers before stamping it.
+Preserve all published version strings.
 
-This is not Semantic Versioning: leading zeros are intentional, and the version
-does not encode compatibility guarantees. Keep previously published versions,
-including `0.23.07` and `0.23.08`, unchanged. Do not assign the next release's date merely when
-development starts.
-
-When preparing the first CalVer release, verify version consumers, export/import
+When preparing a release, verify version consumers, export/import
 compatibility, and release-history checks; update `js/version.js`, `CHANGELOG.md`,
-the README What's New summary, and `js/changelog.js` together. Explain the naming
-change in that release's notes and move the previous README summary into
+the README What's New summary, and `js/changelog.js` together. Document any
+numbering change and move the previous README summary into
 `docs/version-history/README.md`.
 
-`SIZER_VERSION` remains an independent payload-format integer; adopting CalVer
-does not change the JSON contract. Same-day additional release numbering is not
-yet agreed: decide and validate a convention before publishing one, rather than
-reusing a published version or introducing an unsupported suffix.
+`SIZER_VERSION` remains an independent payload-format integer. Changing the
+application release number does not change the JSON contract.
 
 ### Maintainer validation
 

@@ -35,7 +35,7 @@
             'Confirm the required endpoints and exclusion format with your hardware vendor. WinINET/WinHTTP use wildcard syntax; NO_PROXY uses CIDR syntax for subnet exclusions. For an OEM-required APIPA range, the corresponding examples are 169.254.*.* and 169.254.0.0/16 respectively. These are examples, not automatic additions or a universal requirement.'
         ]),
         references: Object.freeze([
-            { title: 'Microsoft: Azure Local proxy configuration', url: 'https://learn.microsoft.com/en-us/azure/azure-local/manage/configure-proxy-settings-23h2' },
+            { title: 'Microsoft: Azure Local proxy configuration', url: 'https://learn.microsoft.com/en-us/azure/azure-local/manage/update-proxy-settings' },
             { title: 'Dell example: SBE host-to-iDRAC access and proxy exclusions', url: 'https://dell.github.io/azurestack-docs/docs/hci/supportmatrix/2606/sbereleasenotes/' }
         ])
     });
@@ -5980,7 +5980,7 @@
             }
 
             const REF_3NODE_SWITCHLESS = 'https://learn.microsoft.com/en-us/azure/azure-local/plan/three-node-switchless-two-switches-two-links?view=azloc-2511';
-            const REF_3NODE_SWITCHLESS_SINGLE = 'https://learn.microsoft.com/en-us/azure/azure-local/plan/three-node-switchless-two-switches-one-link?view=azloc-2511';
+            const REF_3NODE_SWITCHLESS_SINGLE = 'https://learn.microsoft.com/en-us/azure/azure-local/plan/three-node-switchless-two-switches-single-link?view=azloc-2511';
 
             function getNodeLabel(idx) {
                 if (state.nodeSettings && state.nodeSettings[idx] && state.nodeSettings[idx].name) {
@@ -5997,7 +5997,7 @@
 
             // Special-case: detailed 3-node switchless storage connectivity (SMB1-4, 6 subnets)
             if (n === 2) {
-                const REF_2NODE_SWITCHLESS = 'https://learn.microsoft.com/en-us/azure/azure-local/plan/two-node-switchless-two-switches-two-links?view=azloc-2511';
+                const REF_2NODE_SWITCHLESS = 'https://learn.microsoft.com/en-us/azure/azure-local/plan/two-node-switchless-two-switches?view=azloc-2511';
 
                 const svgW2 = 760;
                 const svgH2 = 420 + slMgmtVnicH;

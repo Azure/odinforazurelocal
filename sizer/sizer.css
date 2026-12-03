@@ -809,34 +809,6 @@ header .header-description {
     --workload-icon-color: var(--text-primary);
 }
 
-/* Modern "PREVIEW" banner pinned to the top-left corner of a workload-type
-   button. Smaller than START HERE / MANUAL / AUTO badges, with a soft glow
-   that pulses to draw the eye to in-preview workload types. */
-@keyframes workload-preview-glow {
-    0%, 100% { box-shadow: 0 0 3px 0 rgba(59, 130, 246, 0.25); }
-    50%      { box-shadow: 0 0 6px 1px rgba(59, 130, 246, 0.45); }
-}
-
-.workload-preview-badge {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    /* Browsers clamp rendered font-size to ~6px; scale a 9px badge down with
-       transform so it actually renders smaller than that floor. */
-    font-size: 9px;
-    transform: scale(0.825);
-    transform-origin: top left;
-    font-weight: 600;
-    letter-spacing: 0.2px;
-    color: rgba(255, 255, 255, 0.92);
-    background: linear-gradient(135deg, rgba(59, 130, 246, 0.8), rgba(124, 58, 237, 0.8));
-    border-radius: 3px;
-    padding: 2px 5px;
-    line-height: 1;
-    pointer-events: none;
-    animation: workload-preview-glow 2.4s ease-in-out infinite;
-}
-
 .workload-type-btn span {
     font-size: 13px;
     font-weight: 500;

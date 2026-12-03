@@ -44,7 +44,6 @@
             title: 'GitHub Enterprise Local',
             subtitle: 'on Azure Local',
             desc: 'Enable modern DevSecOps for regulated and disconnected environments using GitHub Enterprise Server on Azure Local with built-in security, compliance, and Azure management.',
-            badge: { text: 'Public Preview', kind: 'preview' },
             recommendedConnectivity: 'connected',
             recommendedScale: 'cluster-16'
         },
@@ -69,7 +68,6 @@
             title: 'Foundry Local',
             subtitle: 'on Azure Local',
             desc: 'Models and inferencing on premises. Run AI models, agents, and agentic RAG to enable advanced, secure AI capabilities on local GPUs.',
-            badge: { text: 'Public Preview', kind: 'preview' },
             recommendedConnectivity: 'connected',
             recommendedScale: 'single-node'
         }
@@ -216,7 +214,7 @@
         },
         'github-enterprise-local': {
             title: 'GitHub Enterprise Local on Azure Local',
-            summary: 'On-prem DevSecOps platform with GitHub Enterprise Server, container registry, build agents, and observability — keeping code, identity, and operations fully on-premises (Public Preview).',
+            summary: 'On-prem DevSecOps platform with GitHub Enterprise Server, container registry, build agents, and observability — keeping code, identity, and operations fully on-premises.',
             cloud: {
                 title: 'Azure (control plane)',
                 services: ['Azure Arc', 'Azure Monitor', 'Defender for Cloud']
@@ -232,9 +230,9 @@
             notes: [
                 'Recommended footprint: connected + single-rack.',
                 'AKS Arc hosts ephemeral build agents and the registry replica.',
-                'GitHub Enterprise Local is in Public Preview at the time of writing.'
+                'GitHub Enterprise Local is generally available.'
             ],
-            reference: { label: 'What is GitHub Enterprise Local? (preview)', url: 'https://aka.ms/GHEL' }
+            reference: { label: 'What is GitHub Enterprise Local?', url: 'https://aka.ms/GHEL' }
         },
         'foundry-local': {
             title: 'Foundry Local on Azure Local',
@@ -282,7 +280,8 @@
             notes: [
                 'Recommended footprint: connected + single-rack (4 GPU-equipped nodes).',
                 'GPUs partitioned between Video Indexer and Edge RAG workloads.',
-                'AKS Arc hosts the Foundry Local runtime and inference endpoints.'
+                'AKS Arc hosts the Foundry Local runtime and inference endpoints.',
+                'Foundry Local inference and core Agentic Retrieval are generally available; Agent Service, managed knowledge-base connections, SQL knowledge sources and Agentic Retrieval disconnected operations remain in preview.'
             ],
             reference: { label: 'What is Foundry Local on Azure Local?', url: 'https://learn.microsoft.com/en-us/azure/azure-sovereign-clouds/private/foundry-local/what-is-foundry-local-on-azure-local' }
         },

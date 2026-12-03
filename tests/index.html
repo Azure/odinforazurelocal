@@ -759,16 +759,16 @@
                 const logo = branding.querySelector('img');
                 const button = branding.querySelector('button');
                 return assert(
-                    globalThis.ODIN_VERSION === '0.23.09'
+                    globalThis.ODIN_VERSION === '0.23.10'
                         && WIZARD_VERSION === globalThis.ODIN_VERSION
                         && logo.getAttribute('src') === '../images/odin-logo.png'
                         && brandings[1].querySelector('img').getAttribute('src') === 'images/odin-logo.png'
                         && brandings[2].querySelector('img').getAttribute('src') === 'images/odin-logo.png'
                         && host.querySelectorAll('#odin-logo').length === 1
-                        && branding.textContent.includes('Version 0.23.09')
+                        && branding.textContent.includes('Version ' + globalThis.ODIN_VERSION)
                         && button.textContent === "What's New",
                     'shared branding renders relative assets, rejects external base URLs, and assigns one primary logo ID',
-                    '0.23.09 / ../images/odin-logo.png / two local fallbacks / one primary ID / What\'s New',
+                    globalThis.ODIN_VERSION + ' / ../images/odin-logo.png / two local fallbacks / one primary ID / What\'s New',
                     `${globalThis.ODIN_VERSION} / ${logo.getAttribute('src')} / ${brandings[1].querySelector('img').getAttribute('src')} / ${brandings[2].querySelector('img').getAttribute('src')} / ${host.querySelectorAll('#odin-logo').length} primary ID / ${button.textContent}`);
             })()
         ]);
@@ -8322,17 +8322,26 @@
             })(),
             (() => {
                 // 256 GB memory - 32 GB overhead = 224 GB usable per node
-                // ARB reserves 8 GB per cluster, so 216 GB workload + 8 GB ARB = 224 GB total → fits 1 node
+                // ARB reserves 16 GB per cluster, so 208 GB workload + 16 GB ARB = 224 GB total → fits 1 node
                 const hw = {
                     totalPhysicalCores: 256,
                     memoryGB: 256,
                     diskConfig: { isTiered: false, capacity: { count: 24, sizeGB: 3584, type: 'NVMe' } }
                 };
-                const r = getRecommendedNodeCount(10, 216, 100, hw, 2, '2way');
-                // 216 GB workload + 8 GB ARB = 224 GB / 224 GB usable per node = 1 memory node
+                const r = getRecommendedNodeCount(10, 208, 100, hw, 2, '2way');
                 return assert(r.memoryNodes === 1,
-                    '256 GB node - 32 GB host overhead = 224 GB usable: 216 GB workload + 8 GB ARB fits in 1 memory node',
+                    '256 GB node - 32 GB host overhead = 224 GB usable: 208 GB workload + 16 GB ARB fits in 1 memory node',
                     1, r.memoryNodes);
+            })(),
+            (() => {
+                const hw = {
+                    totalPhysicalCores: 256, memoryGB: 256,
+                    diskConfig: { isTiered: false, capacity: { count: 24, sizeGB: 3584, type: 'NVMe' } }
+                };
+                const r = getRecommendedNodeCount(10, 216, 100, hw, 2, '2way');
+                return assert(r.memoryNodes === 2,
+                    '216 GB workload cannot consume the 8 GB ARB replacement headroom on a 256 GB machine',
+                    2, r.memoryNodes);
             })()
         ]);
 
@@ -8486,11 +8495,19 @@
                 const nodes = clusterType === 'single' ? 1 : 3;
                 const result = getComputeRequirementSummary(110, 440, nodes, hw, clusterType, 4);
                 const expectedCores = Math.ceil(114 / result.effectiveNodes / 4) + getHostCpuReservedCores(hw, clusterType);
-                const expectedMemory = Math.ceil(448 / result.effectiveNodes) + getHostMemoryReservedGB(hw, clusterType);
+                const expectedMemory = Math.ceil(456 / result.effectiveNodes) + getHostMemoryReservedGB(hw, clusterType);
                 return assert(result.requiredCoresPerNode === expectedCores && result.requiredMemoryPerNodeGB === expectedMemory
                     && result.configuredCoresTotal === 32 * nodes && result.configuredMemoryTotalGB === 256 * nodes,
                 clusterType + ' includes growth-adjusted demand, cache/platform host reserves, and ARB once per instance',
                 expectedCores + ' cores / ' + expectedMemory + ' GB', JSON.stringify(result));
+            }),
+            ...[1, 2, 3].map(nodes => {
+                const hw = { totalPhysicalCores: 48, memoryGB: 256 };
+                const effective = nodes > 1 ? nodes - 1 : 1;
+                const result = getComputeRequirementSummary(168 * effective, 224 * effective - 16, nodes, hw, 'standard', 4);
+                return assert(result.requiredMemoryPerNodeGB === 256 && result.requiredCoresPerNode === 48,
+                    nodes + '-machine boundary reserves 16 GB ARB once per instance and preserves 4 steady-state vCPUs',
+                    '256 GB memory / 48 cores', JSON.stringify(result));
             })
         ]);
 
@@ -8542,22 +8559,22 @@
                     '1536 GB node host reservation = ceil(0.08 × 1536) = 123 GB (8% term wins)', 123, hostOverhead);
             })(),
             (() => {
-                // 2 nodes → effNodes = 1; availMem = (1536-123)×1 - 8 = 1405; 1328/1405 = 95% → >=90 (must bump)
+                // 2 nodes → effNodes = 1; availMem = (1536-123)×1 - 16 = 1397; 1328/1397 = 95% → >=90 (must bump)
                 const hw = { totalPhysicalCores: 128, memoryGB: 1536, diskConfig: { isTiered: false, capacity: { count: 8, sizeGB: 3584 } } };
                 const hostOverhead = getHostMemoryReservedGB(hw, 'standard');
                 const availMem = Math.max(hw.memoryGB - hostOverhead, 0) * 1 - ARB_MEMORY_OVERHEAD_GB;
                 const memPct = Math.round((1328 / availMem) * 100);
                 return assert(memPct >= 90,
-                    '2 nodes (effNodes 1): 1328 GB / 1405 usable = 95% — loop must reject (>=90%)', '>=90', memPct);
+                    '2 nodes (effNodes 1): 1328 GB / 1397 usable = 95% — loop must reject (>=90%)', '>=90', memPct);
             })(),
             (() => {
-                // 3 nodes → effNodes = 2; availMem = (1536-123)×2 - 8 = 2818; 1328/2818 = 47% → <90 (accept)
+                // 3 nodes → effNodes = 2; availMem = (1536-123)×2 - 16 = 2810; 1328/2810 = 47% → <90 (accept)
                 const hw = { totalPhysicalCores: 128, memoryGB: 1536, diskConfig: { isTiered: false, capacity: { count: 8, sizeGB: 3584 } } };
                 const hostOverhead = getHostMemoryReservedGB(hw, 'standard');
                 const availMem = Math.max(hw.memoryGB - hostOverhead, 0) * 2 - ARB_MEMORY_OVERHEAD_GB;
                 const memPct = Math.round((1328 / availMem) * 100);
                 return assert(memPct < 90,
-                    '3 nodes (effNodes 2): 1328 GB / 2818 usable = 47% — loop must accept (<90%)', '<90', memPct);
+                    '3 nodes (effNodes 2): 1328 GB / 2810 usable = 47% — loop must accept (<90%)', '<90', memPct);
             })()
         ]);
 
