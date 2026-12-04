@@ -70,9 +70,9 @@ function showChangelog() { // eslint-disable-line no-unused-vars
             <div style="color: var(--text-primary); line-height: 1.8;">
                 <div style="margin-bottom: 24px; padding: 16px; background: var(--subtle-bg); border-left: 4px solid var(--accent-blue); border-radius: 4px;">
                     <h4 style="margin: 0 0 8px 0; color: var(--accent-blue);">Version 0.23.10</h4>
-                    <div style="font-size: 13px; color: var(--text-secondary);">Unreleased</div>
+                    <div style="font-size: 13px; color: var(--text-secondary);">December 3, 2026</div>
                     <ul style="margin: 8px 0 0 0; padding-left: 20px; font-size: 13px; color: var(--text-secondary);">
-                        <li><strong>Reference Architectures</strong> &mdash; the navbar switches the page between light and dark without changing the diagram theme.</li>
+                        <li><strong>Reference Architectures</strong> &mdash; the navbar switches the page between light and dark without changing the diagram theme. Documentation navbar logos load directly in the saved theme.</li>
                         <li><strong>ARB update headroom</strong> &mdash; reserve 16 GB memory per instance: 8 GB for the running Azure Resource Bridge VM plus 8 GB while solution updates create its replacement. Capacity Runway excludes this reserve and warns if no memory remains for current demand. The steady-state allowance remains 4 vCPUs. Fixes <a href="https://github.com/Azure/odinforazurelocal/issues/326" target="_blank" rel="noopener noreferrer">#326</a>.</li>
                         <li><strong>Development tooling</strong> &mdash; patch the cross-spawn and ws dependencies used for validation. Neither ships with the site.</li>
                         <li><strong>Published-site link repairs</strong> &mdash; correct outdated documentation targets and section anchors, including report/PowerPoint references and historical release links.</li>

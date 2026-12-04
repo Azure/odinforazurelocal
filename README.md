@@ -49,9 +49,9 @@ A browser-based planning toolkit for Azure Local (formerly Azure Stack HCI). ODI
 
 ## What's New
 
-### Version 0.23.10 - Unreleased
+### Version 0.23.10 - December 3, 2026
 
-- **Reference Architectures** — The navbar switches the page between light and dark without changing the diagram theme.
+- **Reference Architectures** — The navbar switches the page between light and dark without changing the diagram theme. Documentation navbar logos load directly in the saved theme.
 - **ARB update headroom ([#326](https://github.com/Azure/odinforazurelocal/issues/326))** — Reserve 16 GB memory per instance: 8 GB for the running Azure Resource Bridge VM plus 8 GB while solution updates create its replacement. Capacity Runway excludes this reserve and warns if no memory remains for current demand. The steady-state allowance remains 4 vCPUs.
 - **Development tooling** — Patch the `cross-spawn` and `ws` dependencies used for validation; neither ships with the site.
 - **Published-site link repairs** — Correct outdated documentation targets and section anchors, including report/PowerPoint references and historical release links.

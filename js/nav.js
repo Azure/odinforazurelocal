@@ -74,7 +74,15 @@
     } else {
         html += '<a href="' + (base || './') + '?tab=designer" class="odin-tab-logo">';
     }
-    html += '<img src="' + base + 'images/odin-logo.png" alt="Odin">';
+    let logoFile = 'odin-logo.png';
+    if (active === 'knowledge') {
+        try {
+            if (localStorage.getItem('odin-theme') === 'light') logoFile = 'odin-logo-white-background.png';
+        } catch (error) {
+            console.warn('Unable to read the saved navigation theme:', error);
+        }
+    }
+    html += '<img src="' + base + 'images/' + logoFile + '" alt="Odin">';
     html += '<span>ODIN</span>';
     html += active === 'designer' ? '</div>' : '</a>';
 

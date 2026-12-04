@@ -86,3 +86,38 @@ Do not change sizing, workload IDs, payloads or application version.
   2017/2017 HTTP integration tests, 36/36 real-control UI tests and 12/12 runner
   tests passed, plus JS/HTML/CSS lint and PowerPoint package smoke.
   Both changes remain in the same Unreleased entry.
+
+## PR #329 CI follow-up
+
+The published-date correction leaves a UI assertion expecting `Unreleased`.
+Saved light-theme reloads can also cancel the navbar's initial dark-logo request
+when the documentation theme replaces it.
+
+- Update the assertion to check the latest release's published date.
+- Initialize the two Knowledge documentation navbars with the saved-theme logo;
+  leave the other tools' existing navbar behavior unchanged.
+- Delay logo requests in the existing architecture regression to reproduce the
+  cancellation reliably. Retain all network-error checks and record failure
+  reasons in diagnostics.
+- Touch `js/nav.js`, `scripts/ui-regressions.test.js`, the three release-note
+  surfaces, and this plan. No version or payload changes.
+- Run the focused cases, full UI suite, file/HTTP suites, runner checks and lint;
+  update the existing PR. No open design questions.
+
+### CI follow-up validation
+
+- The delayed-image reproduction reported `net::ERR_ABORTED` for the dark logo
+  during a saved light-theme reload. The same reproduction reports zero failed
+  requests after the fix; no network-error checks were relaxed.
+- The new startup-logo assertion fails against the old navbar and passes after
+  the fix. Both originally failing UI cases pass together.
+- Complete real-control suite: 37/37 passed, including all PDF cases. The
+  architecture case covers both themes at 375, 768 and 1280 px, keyboard
+  activation, saved-theme reload, cross-page navigation and PowerPoint content.
+- File-mode: 1733/1733; HTTP integration: 2017/2017; runner: 12/12;
+  audit policy: 11/11. Live dependency audit and PowerPoint package smoke pass.
+- JS/HTML/CSS lint and whitespace checks pass; JS has three existing warnings.
+  Integrated localhost checks confirm saved light-theme logos, the inverse dark
+  transition, and the rendered date/summary with Escape/focus restoration.
+- These are affected-path and full automated-suite checks, not a claim that the
+  complete manual release matrices or native PowerPoint review were repeated.
