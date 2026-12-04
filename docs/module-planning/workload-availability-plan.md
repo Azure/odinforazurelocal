@@ -103,3 +103,21 @@ when the documentation theme replaces it.
   surfaces, and this plan. No version or payload changes.
 - Run the focused cases, full UI suite, file/HTTP suites, runner checks and lint;
   update the existing PR. No open design questions.
+
+### CI follow-up validation
+
+- The delayed-image reproduction reported `net::ERR_ABORTED` for the dark logo
+  during a saved light-theme reload. The same reproduction reports zero failed
+  requests after the fix; no network-error checks were relaxed.
+- The new startup-logo assertion fails against the old navbar and passes after
+  the fix. Both originally failing UI cases pass together.
+- Complete real-control suite: 37/37 passed, including all PDF cases. The
+  architecture case covers both themes at 375, 768 and 1280 px, keyboard
+  activation, saved-theme reload, cross-page navigation and PowerPoint content.
+- File-mode: 1733/1733; HTTP integration: 2017/2017; runner: 12/12;
+  audit policy: 11/11. Live dependency audit and PowerPoint package smoke pass.
+- JS/HTML/CSS lint and whitespace checks pass; JS has three existing warnings.
+  Integrated localhost checks confirm saved light-theme logos, the inverse dark
+  transition, and the rendered date/summary with Escape/focus restoration.
+- These are affected-path and full automated-suite checks, not a claim that the
+  complete manual release matrices or native PowerPoint review were repeated.
