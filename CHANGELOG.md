@@ -8,7 +8,7 @@ for the current release decision.
 
 ---
 
-## [0.23.10] - Unreleased
+## [0.23.10] - 2026-12-03
 
 ### Security
 
