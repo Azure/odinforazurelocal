@@ -40,7 +40,9 @@ async function visit(t, route, run) {
         page.setDefaultTimeout(10000);
         page.on('pageerror', error => diagnostics.pageErrors.push(error.message));
         page.on('requestfailed', request => {
-            if (request.url().startsWith(server.url)) diagnostics.failedRequests.push(request.url());
+            if (request.url().startsWith(server.url)) {
+                diagnostics.failedRequests.push({ url: request.url(), error: request.failure() });
+            }
         });
         page.on('console', message => {
             if (message.type() === 'error') diagnostics.consoleErrors.push(message.text());
@@ -148,7 +150,10 @@ test('Sizer GA workloads retain scoped caveats through Add, Edit and Delete', { 
         await page.getByRole('button', { name: /What's New/ }).click();
         const changelog = page.getByRole('dialog', { name: "What's New", exact: true });
         await expect(changelog).toContainText('Current workload availability');
-        await expect(changelog).toContainText('Unreleased');
+        const latestRelease = changelog.locator('h4').first().locator('..');
+        await expect(latestRelease).toContainText('Version 0.23.10');
+        await expect(latestRelease).toContainText('December 3, 2026');
+        await expect(latestRelease).not.toContainText('Unreleased');
         await expect(changelog.getByRole('link', { name: '#326', exact: true }))
             .toHaveAttribute('href', 'https://github.com/Azure/odinforazurelocal/issues/326');
         await changelog.getByRole('button', { name: "Close What's New", exact: true }).click();
@@ -157,6 +162,16 @@ test('Sizer GA workloads retain scoped caveats through Add, Edit and Delete', { 
 
 test('Reference architecture GA labels reach rendered guidance and PowerPoint', { timeout: 90000 }, async t => {
     await visit(t, '/docs/reference-architectures/?ui=workload-availability', async page => {
+        const startupLogos = [];
+        await page.route('**/js/docs-theme.js', async route => {
+            startupLogos.push(await page.locator('.odin-tab-logo img').getAttribute('src'));
+            await route.continue();
+        });
+        // Expose canceled startup-logo requests when restoring the saved light theme.
+        await page.route('**/images/odin-logo*.png', async route => {
+            await new Promise(resolve => setTimeout(resolve, 200));
+            await route.continue();
+        });
         for (const purpose of ['github-enterprise-local', 'foundry-local']) {
             const card = page.locator('#purpose-grid [data-value="' + purpose + '"]');
             await expect(card.locator('.purpose-badge')).toHaveCount(0);
@@ -206,12 +221,17 @@ test('Reference architecture GA labels reach rendered guidance and PowerPoint', 
         await page.locator('#theme-toggle').click();
         await page.locator('.odin-tab-logo img').evaluate(img => img.decode());
         await page.reload();
+        assert.deepEqual(startupLogos, ['../../images/odin-logo-white-background.png'],
+            'Reload starts with the saved light-theme logo before applying the documentation theme');
         await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(245, 245, 245)');
         await expect(page.locator('.odin-tab-logo img')).toHaveAttribute('src', /\/images\/odin-logo-white-background\.png$/);
         await page.goto(new URL('../outbound-connectivity/', page.url()).href);
+        assert.deepEqual(startupLogos, Array(2).fill('../../images/odin-logo-white-background.png'),
+            'Both documentation pages start with the saved light-theme logo');
         await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(245, 245, 245)');
         await page.locator('#theme-toggle').click();
         await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+        await page.locator('.odin-tab-logo img').evaluate(img => img.decode());
     });
 });
 

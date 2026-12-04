@@ -86,3 +86,20 @@ Do not change sizing, workload IDs, payloads or application version.
   2017/2017 HTTP integration tests, 36/36 real-control UI tests and 12/12 runner
   tests passed, plus JS/HTML/CSS lint and PowerPoint package smoke.
   Both changes remain in the same Unreleased entry.
+
+## PR #329 CI follow-up
+
+The published-date correction leaves a UI assertion expecting `Unreleased`.
+Saved light-theme reloads can also cancel the navbar's initial dark-logo request
+when the documentation theme replaces it.
+
+- Update the assertion to check the latest release's published date.
+- Initialize the two Knowledge documentation navbars with the saved-theme logo;
+  leave the other tools' existing navbar behavior unchanged.
+- Delay logo requests in the existing architecture regression to reproduce the
+  cancellation reliably. Retain all network-error checks and record failure
+  reasons in diagnostics.
+- Touch `js/nav.js`, `scripts/ui-regressions.test.js`, the three release-note
+  surfaces, and this plan. No version or payload changes.
+- Run the focused cases, full UI suite, file/HTTP suites, runner checks and lint;
+  update the existing PR. No open design questions.
