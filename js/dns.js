@@ -171,20 +171,26 @@ function getDnsValidationError() {
         }
     }
 
-    // Check AKS reserved subnets overlap
-    const ranges = [
-        { name: '10.96.0.0/12', min: 174063616, max: 175112191 },
-        { name: '10.244.0.0/16', min: 183762944, max: 183828479 }
-    ];
-
+    // Check Arc Resource Bridge / AKS reserved Kubernetes ranges
     for (const server of validServers) {
         const serverL = ipToLong(server);
-
-        for (const r of ranges) {
-            if (serverL >= r.min && serverL <= r.max) {
-                return `DNS server ${server} overlaps with reserved AKS subnet ${r.name}.`;
-            }
+        const overlap = getReservedRangeOverlap(serverL, serverL);
+        if (!overlap) continue;
+        if (overlap.tier === 'arb') {
+            return `DNS server ${server} overlaps ${overlap.range}, which Arc Resource Bridge reserves in every Azure Local version.`;
         }
+        if (isAksServiceRangeAcknowledged(state)) continue;
+        const blocker = getAksServiceRangeAckBlocker(state);
+        if (blocker === 'aks_workloads') {
+            return `DNS server ${server} is inside the AKS service range (10.96.0.0/12). This design includes AKS-based workloads from the Sizer, and AKS on Azure Local always reserves 10.96.0.0/12.`;
+        }
+        if (blocker === 'disconnected') {
+            return `DNS server ${server} is inside the Kubernetes service range (10.96.0.0/12). Disconnected deployments still reserve 10.96.0.0/12.`;
+        }
+        if (state.arbReservedRangeMode === 'pre_2610_or_aks') {
+            return `DNS server ${server} is inside 10.96.0.0/12, which clusters created before Azure Local 2610 and AKS on Azure Local reserve (your Step 15 selection). Use another DNS server.`;
+        }
+        return `DNS server ${server} is inside the Kubernetes service range (10.96.0.0/12). On Step 15 (Infrastructure Network), select "New deployment on Azure Local 2610 or later" if AKS will not be used, or use another DNS server.`;
     }
 
     // Check Infrastructure Network overlap (Step 12)
@@ -251,7 +257,13 @@ function validateAllDnsServers() {
         err.classList.toggle('hidden', !error);
     }
     if (succ) {
-        succ.innerText = `✓ ${validServers.length} DNS server(s) configured`;
+        const inAksServiceRange = validServers.some(server => {
+            const serverL = ipToLong(server);
+            return Boolean(getReservedRangeOverlap(serverL, serverL));
+        });
+        succ.innerText = inAksServiceRange
+            ? `✓ ${validServers.length} DNS server(s) configured — inside 10.96.0.0/12, allowed by your Step 15 selection (new Azure Local 2610+ deployment, no AKS)`
+            : `✓ ${validServers.length} DNS server(s) configured`;
         succ.classList.toggle('hidden', !!error || validServers.length === 0);
     }
 

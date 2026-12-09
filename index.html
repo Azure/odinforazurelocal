@@ -2154,12 +2154,10 @@
                     </div>
                     <div id="proxy-warning" class="info-box warning hidden" style="margin-top:1.5rem;">
                         <strong style="color:#ffc107;">⚠ Important</strong>
-                        <p>Proxy server cannot use .local FQDN and the IP address cannot be on AKS reserved subnets
-                            10.96.0.0/12 or 10.244.0.0/16.
+                        <p>Proxy server cannot use .local FQDN and its IP address cannot be inside the Arc Resource Bridge reserved ranges: 10.96.0.0/24 for new Azure Local 2610+ deployments or 10.96.0.0/12 for clusters created before 2610, plus 10.244.0.0/16. If AKS will be used, also avoid 10.96.0.0/12, because AKS inherits this proxy. You'll enter the proxy server IP address on Step 15 (Infrastructure Network), where it is checked against these ranges.
                             <br><a
-                                href="https://learn.microsoft.com/en-us/azure/azure-arc/resource-bridge/network-requirements#designated-ip-ranges-for-arc-resource-bridge"
-                                target="_blank" style="color:var(--accent-blue); text-decoration:underline;">Read
-                                documentation</a>
+                                href="https://learn.microsoft.com/en-us/azure/azure-local/plan/cloud-deployment-network-considerations#reserved-ip-ranges-to-avoid"
+                                target="_blank" rel="noopener noreferrer" style="color:var(--accent-blue); text-decoration:underline;">Reserved IP ranges</a>
                         </p>
                         <p>Azure Local doesn't support HTTPS inspection. Make sure that HTTPS inspection is disabled along your networking path for Azure Local required endpoints to prevent any connectivity errors. Azure Firewall Explicit Proxy certificates aren't supported for Private Path. This includes use of Entra ID tenant restrictions v1 which isn't supported for Azure Local management network communication.
                             <br><a href="https://learn.microsoft.com/en-us/azure/azure-local/concepts/private-path-network-overview?view=azloc-2608" target="_blank" style="color:var(--accent-blue); text-decoration:underline;">Review Private Path restrictions and traffic flows</a>
@@ -2423,7 +2421,8 @@
                         <div id="infra-warning-note" class="info-box warning hidden" style="margin-bottom:1rem;">
                             <strong style="color:#ffc107;">⚠ Important</strong>
                             <p>Cluster nodes must have IPs on this infrastructure network CIDR and cannot be within the
-                                reserved infrastructure IP range that you will define below. The Azure Local Infrastructure network cannot overlap with any of the AKS reserved networks required by Arc Resource Bridge (10.96.0.0/12 and 10.244.0.0/16).</p>
+                                reserved infrastructure IP range that you will define below. The Azure Local Infrastructure network cannot overlap the Arc Resource Bridge reserved ranges: 10.96.0.0/24 and 10.244.0.0/16 for new Azure Local 2610+ deployments (Arc Resource Bridge 1.8.0), or 10.96.0.0/12 and 10.244.0.0/16 for clusters created before 2610. AKS on Azure Local always reserves 10.96.0.0/12.
+                                <a href="https://learn.microsoft.com/en-us/azure/azure-local/plan/cloud-deployment-network-considerations#reserved-ip-ranges-to-avoid" target="_blank" rel="noopener noreferrer" style="color:var(--accent-blue); text-decoration:underline;">Reserved IP ranges ↗</a></p>
                         </div>
                         <div style="margin-bottom:1rem;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom:0.5rem; flex-wrap: wrap; gap: 0.5rem;">
@@ -2443,6 +2442,30 @@
                                 style="width:100%; padding:0.75rem; background:var(--subtle-bg); border:1px solid var(--glass-border); color:var(--text-primary); border-radius:4px;"
                                 oninput="markInfraCidrManual(this.value)"
                                 onchange="updateInfraNetwork()">
+                            <div id="infra-aks-range-note" class="info-box caution hidden" style="margin-top:0.75rem;">
+                                <strong>⚠ <span id="infra-aks-range-cidr"></span> inside the Kubernetes service range (10.96.0.0/12)</strong>
+                                <p style="margin:0.25rem 0 0 0;">New Azure Local 2610+ deployments (Arc Resource Bridge 1.8.0) reserve only 10.96.0.0/24, so these addresses work for the cluster, Arc VMs and Arc Resource Bridge. However:</p>
+                                <ul style="margin:0.5rem 0 0 1.25rem; padding:0;">
+                                    <li>AKS on Azure Local can't be used on this cluster. AKS always reserves 10.96.0.0/12, so AKS nodes can't reliably reach the cluster IP, Arc Resource Bridge, DNS or proxy.</li>
+                                    <li>Clusters created before 2610 still reserve 10.96.0.0/12.</li>
+                                    <li>Changing this later requires redeploying Azure Local.</li>
+                                </ul>
+                                <fieldset class="arb-range-mode">
+                                    <legend>Which Azure Local deployment is this? <span class="arb-range-mode-required">Required</span></legend>
+                                    <div class="arb-range-mode-options">
+                                        <button type="button" class="option-card" data-arb-range-mode="new_2610_no_aks" aria-pressed="false" onclick="selectArbReservedRangeMode('new_2610_no_aks')">
+                                            <span class="option-card-title">New deployment on Azure Local 2610 or later</span>
+                                            <span class="option-card-description">AKS on Azure Local will not be used on this cluster. Keep these addresses.</span>
+                                        </button>
+                                        <button type="button" class="option-card" data-arb-range-mode="pre_2610_or_aks" aria-pressed="false" onclick="selectArbReservedRangeMode('pre_2610_or_aks')">
+                                            <span class="option-card-title">Created before 2610, or AKS will be used</span>
+                                            <span class="option-card-description">10.96.0.0/12 is reserved. Choose addresses outside it.</span>
+                                        </button>
+                                    </div>
+                                    <p id="arb-range-mode-prompt" class="arb-range-mode-prompt" role="status">Select one option to continue.</p>
+                                </fieldset>
+                                <p style="margin:0.5rem 0 0 0;"><a href="https://learn.microsoft.com/en-us/azure/azure-local/plan/cloud-deployment-network-considerations#reserved-ip-ranges-to-avoid" target="_blank" rel="noopener noreferrer" style="color:var(--text-primary); text-decoration:underline;">Reserved IP ranges ↗</a></p>
+                            </div>
                             <h5 style="margin-top:0.75rem; color:var(--text-primary); font-size:1rem;">Infrastructure Network IP Pool</h5>
                             <p style="margin-top:0.5rem; color:var(--text-secondary); font-size:0.9rem;">Define the IP
                                 range for infrastructure components (min 6 consecutive IPs). Entering a Starting IP automatically fills the minimum Ending IP; you can override it. Cluster IP, ARB VM, SDN Network Controller and other infrastructure services will use IPs out of this IP Pool range.</p>
@@ -2478,6 +2501,22 @@
                                 oninput="markInfraGatewayManual(this.value)"
                                 onchange="updateInfraNetwork()">
                             <p style="margin-top:0.5rem; color:var(--text-secondary); font-size:0.9rem;">Must be in the Infrastructure Network CIDR and outside the reserved Infrastructure IP Pool.</p>
+                        </div>
+                        <div id="infra-proxy-section" class="hidden" style="margin-top:1rem;">
+                            <label for="infra-proxy-ip" id="infra-proxy-label" style="display:block; margin-bottom:0.5rem; font-size:0.9rem;">Proxy Server IP Address</label>
+                            <input type="text" id="infra-proxy-ip" placeholder="e.g. 192.168.1.50"
+                                aria-describedby="infra-proxy-public-help infra-proxy-private-note infra-proxy-error"
+                                style="width:100%; padding:0.75rem; background:var(--subtle-bg); border:1px solid var(--glass-border); color:var(--text-primary); border-radius:4px;"
+                                onchange="updateInfraNetwork()">
+                            <p id="infra-proxy-public-help" style="margin-top:0.5rem; color:var(--text-secondary); font-size:0.9rem;">IPv4 address of the proxy server used by the Azure Local machines and Arc Resource Bridge (address only, no http:// or port). Required because Proxy is enabled.</p>
+                            <div id="infra-proxy-private-note" class="info-box visible hidden" style="margin-top:0.5rem;">
+                                <strong>Private Path: Azure Firewall private IP</strong>
+                                <p style="margin:0.25rem 0 0 0;">Private Path always uses Azure Firewall Explicit Proxy. Enter the Azure Firewall private IP address that the Azure Local machines reach over ExpressRoute or site-to-site VPN.</p>
+                            </div>
+                            <div id="infra-proxy-error" class="hidden" role="alert"
+                                style="margin-top:0.75rem; color:#ef4444; font-size:0.9rem; background:rgba(239,68,68,0.1); padding:0.75rem; border-radius:4px; border:1px solid rgba(239,68,68,0.2);">
+                            </div>
+                            <div id="infra-proxy-success" class="hidden" style="margin-top:0.75rem; color:var(--success); font-size:0.9rem;">✓ Valid proxy IP address</div>
                         </div>
                         <div id="infra-ip-error" class="hidden"
                             style="margin-top:1rem; color:#ef4444; font-size:0.9rem; background:rgba(239,68,68,0.1); padding:0.75rem; border-radius:4px; border:1px solid rgba(239,68,68,0.2);">
