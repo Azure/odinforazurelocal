@@ -1212,7 +1212,7 @@ for (const [label, template] of [
                     report.once('dialog', async dialog => {
                         const message = dialog.message();
                         await dialog.accept();
-                        reject(new Error(message));
+                        reject(new Error(message + ' ' + exportErrors.join(' ')));
                     });
                 });
                 const download = report.waitForEvent('download', { timeout: 100000 });

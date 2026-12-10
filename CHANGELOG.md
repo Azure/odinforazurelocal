@@ -17,6 +17,7 @@ for the current release decision.
 
 ### Fixed
 
+- **Configuration Report PDF export** - Avoid an empty final page slice that could cause large reports, including offline disaggregated designs, to fail during PDF generation.
 - **Infrastructure auto-fill kept stale gateway and pool values** - **Auto-fill from Node IPs** kept a gateway or IP pool marked as manual, including values restored from a template or saved session, even when they were outside the Infrastructure CIDR. Auto-fill now keeps manual values only while they are valid addresses in that CIDR, otherwise replaces them with the derived values, and reports each replacement in its notification. A gateway entered with a prefix length (for example `10.100.0.1/24`) now gets an error explaining to remove the prefix instead of a generic format error.
 
 ## [0.23.10] - 2026-12-03

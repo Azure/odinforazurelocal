@@ -8813,8 +8813,6 @@ function exportReportPDF() { // eslint-disable-line no-unused-vars
         const pageHeight = pdf.internal.pageSize.getHeight();
         const margin = 10;
         const usableWidth = pageWidth - margin * 2;
-        const scaledHeight = (canvas.height * usableWidth) / canvas.width;
-
         pdf.setFontSize(12);
         pdf.setTextColor(0, 120, 212);
         pdf.text('Azure Local Instance | Design Configuration Report', margin, 10);
@@ -8823,13 +8821,12 @@ function exportReportPDF() { // eslint-disable-line no-unused-vars
         pdf.text('Generated: ' + new Date().toLocaleString(), margin, 15);
 
         const startY = 20;
-        let remainingHeight = scaledHeight;
         let sourceY = 0;
 
-        while (remainingHeight > 0) {
-            const sliceHeight = Math.min(remainingHeight, pageHeight - (sourceY === 0 ? startY : margin) - margin);
-            const sliceRatio = sliceHeight / scaledHeight;
-            const sourceSliceH = canvas.height * sliceRatio;
+        while (sourceY < canvas.height) {
+            const availableHeight = pageHeight - (sourceY === 0 ? startY : margin) - margin;
+            const sourceSliceH = Math.min(canvas.height - sourceY, Math.floor(availableHeight * canvas.width / usableWidth));
+            const sliceHeight = sourceSliceH * usableWidth / canvas.width;
 
             const sliceCanvas = document.createElement('canvas');
             sliceCanvas.width = canvas.width;
@@ -8839,9 +8836,8 @@ function exportReportPDF() { // eslint-disable-line no-unused-vars
 
             pdf.addImage(sliceCanvas.toDataURL('image/png'), 'PNG', margin, sourceY === 0 ? startY : margin, usableWidth, sliceHeight);
 
-            remainingHeight -= sliceHeight;
             sourceY += sourceSliceH;
-            if (remainingHeight > 0) pdf.addPage();
+            if (sourceY < canvas.height) pdf.addPage();
         }
 
         const dateStr = new Date().toISOString().slice(0, 10);
