@@ -1124,6 +1124,52 @@ test('Offline report diagram bundle matches the source SVG assets', async () => 
     }
 });
 
+test('Report PDF pagination covers every source pixel without empty slices', async () => {
+    const source = await fs.readFile(path.resolve('report', 'report.js'), 'utf8');
+    const exportFunction = source.slice(source.indexOf('function exportReportPDF()'));
+    for (const height of [1, 2529, 2530, 2531, 10000]) {
+        const slices = [];
+        await new Promise((resolve, reject) => {
+            const canvas = { width: 1800, height };
+            const document = {
+                querySelector: () => ({ querySelectorAll: () => [] }),
+                createElement: () => {
+                    let sliceHeight = 0;
+                    return {
+                        set height(value) { sliceHeight = Math.floor(value); },
+                        getContext: () => ({ drawImage: (...args) => slices.push([args[2], sliceHeight]) }),
+                        toDataURL: () => sliceHeight ? 'png' : 'data:,'
+                    };
+                }
+            };
+            class Pdf {
+                constructor() { this.internal = { pageSize: { getWidth: () => 210, getHeight: () => 297 } }; }
+                setFontSize() {}
+                setTextColor() {}
+                text() {}
+                addPage() {}
+                addImage(png) { assert.equal(png, 'png'); }
+                save() { resolve(); }
+            }
+            const window = {
+                getComputedStyle: () => ({ backgroundColor: '#fff' }),
+                jspdf: { jsPDF: Pdf }
+            };
+            document.body = { classList: { contains: () => false } };
+            const context = { document, window, html2canvas: () => Promise.resolve(canvas),
+                console: { error: (_, error) => reject(error) }, alert: () => {} };
+            vm.runInNewContext(exportFunction + '\nexportReportPDF();', context);
+        });
+        let next = 0;
+        for (const [start, sliceHeight] of slices) {
+            assert.equal(start, next);
+            assert.ok(sliceHeight > 0);
+            next += sliceHeight;
+        }
+        assert.equal(next, height);
+    }
+});
+
 for (const [label, template] of [
     ['hci', '2-Node Standard Cluster'],
     ['disaggregated', '64-Node Disaggregated Storage Cluster']
