@@ -4136,24 +4136,6 @@ function updateUI() {
         reportUiError(e, 'renderRackAwareTorUi');
     }
 
-    // Report button gating (Step 16)
-    const reportBtn = document.getElementById('generate-report-btn');
-    if (reportBtn) {
-        const readiness = getReportReadiness();
-        reportBtn.disabled = !readiness.ready;
-        reportBtn.title = readiness.ready ? 'Generate a configuration report' : ('Missing: ' + readiness.missing.join(', '));
-    }
-
-    // ARM parameters button gating (Step 16)
-    const armBtn = document.getElementById('generate-arm-btn');
-    if (armBtn) {
-        const readiness = getArmReadiness();
-        armBtn.disabled = !readiness.ready;
-        armBtn.title = readiness.ready
-            ? ('Open ARM parameters JSON (placeholders: ' + (readiness.placeholders || []).join(', ') + ')')
-            : ('Missing: ' + readiness.missing.join(', '));
-    }
-
     // Sizer transfer button gating — enabled once scenario and nodes are chosen
     const sizerBtn = document.getElementById('transfer-to-sizer-btn');
     if (sizerBtn) {
@@ -5025,7 +5007,6 @@ function updateUI() {
             infraInputGateway.value = state.infraGateway;
         }
         renderInfraProxyField();
-        renderInfraReservedRangeNote();
     }
 
 
@@ -5762,6 +5743,26 @@ function updateUI() {
 
     // Auto-fill Infrastructure Network CIDR from node IP CIDRs.
     autoFillInfraCidrFromNodes();
+
+    renderInfraReservedRangeNote();
+
+    // Report button gating (Step 16)
+    const reportBtn = document.getElementById('generate-report-btn');
+    if (reportBtn) {
+        const readiness = getReportReadiness();
+        reportBtn.disabled = !readiness.ready;
+        reportBtn.title = readiness.ready ? 'Generate a configuration report' : ('Missing: ' + readiness.missing.join(', '));
+    }
+
+    // ARM parameters button gating (Step 16)
+    const armBtn = document.getElementById('generate-arm-btn');
+    if (armBtn) {
+        const readiness = getArmReadiness();
+        armBtn.disabled = !readiness.ready;
+        armBtn.title = readiness.ready
+            ? ('Open ARM parameters JSON (placeholders: ' + (readiness.placeholders || []).join(', ') + ')')
+            : ('Missing: ' + readiness.missing.join(', '));
+    }
 
     // Re-sync visual selection after constraint logic may have mutated state.
     document.querySelectorAll('.option-card').forEach(card => {

@@ -841,6 +841,45 @@ test('Infrastructure pool ownership and invalid addresses control real output re
     });
 });
 
+test('Automatic infrastructure CIDR updates the reserved notice and outputs on the same node edit', { timeout: 90000 }, async t => {
+    await visit(t, '/index.html?ui=auto-cidr-reserved-range', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await loadTemplate(page, '2-Node Standard Cluster');
+        await page.getByRole('button', { name: '💾 Export', exact: true }).click();
+        const payload = JSON.parse(await downloadText(page, page.getByRole('dialog').getByRole('button', { name: 'Export JSON', exact: true })));
+        payload.state.nodes = '1';
+        payload.state.nodeSettings = payload.state.nodeSettings.slice(0, 1);
+        payload.state.infraCidrAuto = true;
+        await page.getByRole('button', { name: '📁 Import', exact: true }).click();
+        const [chooser] = await Promise.all([
+            page.waitForEvent('filechooser'),
+            page.getByText('Import ODIN Designer Configuration', { exact: true }).click()
+        ]);
+        await chooser.setFiles({ name: 'designer.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload)) });
+        await expect(page.locator('#step-3 .node-chip').filter({ hasText: /^1$/ })).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.getByRole('textbox', { name: /^IPv4 CIDR/ })).toHaveCount(1);
+        const nodeIp = page.getByRole('textbox', { name: /^IPv4 CIDR/ }).first();
+        const originalIp = await nodeIp.inputValue();
+        await expect(page.locator('#generate-report-btn')).toBeEnabled();
+        await expect(page.locator('#generate-arm-btn')).toBeEnabled();
+        await expect(page.locator('#infra-aks-range-note')).not.toBeVisible();
+
+        await edit(nodeIp, '10.100.0.2/24');
+        await expect(page.locator('#infra-cidr')).toHaveValue('10.100.0.0/24');
+        await expect(page.locator('#infra-aks-range-note')).toBeVisible();
+        await expect(page.locator('[data-arb-range-mode="new_2610_no_aks"]')).toBeVisible();
+        await expect(page.locator('#generate-report-btn')).toBeDisabled();
+        await expect(page.locator('#generate-arm-btn')).toBeDisabled();
+        await expect(page.locator('#wizard-progress-text')).not.toContainText('100%');
+
+        await edit(nodeIp, originalIp);
+        await expect(page.locator('#infra-aks-range-note')).not.toBeVisible();
+        await expect(page.locator('#generate-report-btn')).toBeEnabled();
+        await expect(page.locator('#generate-arm-btn')).toBeEnabled();
+        await expect(page.locator('#wizard-progress-text')).toContainText('100%');
+    });
+});
+
 test('Imported reserved infrastructure requires an eligible deployment choice', { timeout: 90000 }, async t => {
     await visit(t, '/index.html?ui=import-reserved-infrastructure', async page => {
         await page.getByRole('button', { name: 'Skip', exact: true }).click();
