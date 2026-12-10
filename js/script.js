@@ -414,6 +414,9 @@ function getInitialWizardState() {
         outbound: null,
         arc: null,
         proxy: null,
+        // Proxy server IPv4 address, entered on Step 15 when proxy is enabled
+        // (the Azure Firewall private IP for Private Path).
+        proxyServerIp: null,
         ip: null,
         infra: null,
         infraCidr: null,
@@ -422,6 +425,10 @@ function getInitialWizardState() {
         infraGatewayManual: false,
         infraPoolManual: false,
         infraPoolEndAuto: false,
+        // Step 15 deployment choice when infrastructure IPs fall inside 10.96.0.0/12
+        // outside ARB's 10.96.0.0/24: null (not chosen), 'new_2610_no_aks' (allowed)
+        // or 'pre_2610_or_aks' (blocked).
+        arbReservedRangeMode: null,
         nodeSettings: [],
         infraVlan: null,
         infraVlanId: null,
@@ -671,10 +678,13 @@ function computeWizardProgress() {
 
     // Infrastructure network inputs
     add('Infrastructure CIDR', Boolean(state.infraCidr));
-    add('Infrastructure IP Pool', Boolean(state.infra && state.infra.start && state.infra.end));
+    add('Infrastructure IP Pool', Boolean(state.infra && state.infra.start && state.infra.end && isInfraReservedRangeEligible()));
 
     if (state.ip === 'static') {
         add('Default Gateway', Boolean(state.infraGateway));
+    }
+    if (isProxyServerIpRequired(state)) {
+        add('Proxy Server IP', !getProxyServerIpError(state));
     }
 
     // Identity + DNS
@@ -752,6 +762,7 @@ const missingSectionToStep = {
     'Private Endpoints': 'step-9b',
     'IP Assignment': 'step-10',
     'Default Gateway': 'step-12',
+    'Proxy Server IP': 'step-12',
     'Node Names/IPs': 'step-10',
     'Infrastructure VLAN': 'step-11',
     'Infrastructure VLAN ID': 'step-11',
@@ -875,7 +886,8 @@ function getReportReadiness() {
     if (!state.scenario) missing.push('Deployment Type');
     if (!state.architecture) missing.push('Architecture');
     if (!state.infraCidr) missing.push('Infrastructure Network (CIDR)');
-    if (!state.infra || !state.infra.start || !state.infra.end) missing.push('Infrastructure IP Pool (Start/End)');
+    if (!state.infra || !state.infra.start || !state.infra.end || !isInfraReservedRangeEligible()) missing.push('Infrastructure IP Pool (Start/End)');
+    if (getProxyServerIpError(state)) missing.push('Proxy Server IP');
     const dnsError = getDnsValidationError();
     if (dnsError) missing.push(dnsError);
     const nodeReadiness = getNodeSettingsReadiness();
@@ -2812,6 +2824,7 @@ function selectOption(category, value) {
         state.infraGatewayManual = false;
         state.infraPoolManual = false;
         state.infraPoolEndAuto = false;
+        state.arbReservedRangeMode = null; state.proxyServerIp = null;
         state.infraVlan = null;
         state.infraVlanId = null;
         state.storageAutoIp = null;
@@ -2897,6 +2910,7 @@ function selectOption(category, value) {
         state.infraGatewayManual = false;
         state.infraPoolManual = false;
         state.infraPoolEndAuto = false;
+        state.arbReservedRangeMode = null; state.proxyServerIp = null;
         state.infraVlan = null;
         state.infraVlanId = null;
         state.storageAutoIp = null;
@@ -2929,6 +2943,7 @@ function selectOption(category, value) {
         state.infraGatewayManual = false;
         state.infraPoolManual = false;
         state.infraPoolEndAuto = false;
+        state.arbReservedRangeMode = null; state.proxyServerIp = null;
         state.infraVlan = null;
         state.infraVlanId = null;
         state.storageAutoIp = null;
@@ -3020,7 +3035,7 @@ function selectOption(category, value) {
         state.overridesConfirmed = false;
         state.storageAutoIp = null;
     } else if (category === 'outbound') {
-        state.arc = null; state.proxy = null; state.ip = null; state.storageAutoIp = null; state.infraVlan = null; state.infraVlanId = null;
+        state.arc = null; state.proxy = null; state.proxyServerIp = null; state.ip = null; state.storageAutoIp = null; state.infraVlan = null; state.infraVlanId = null;
         state.nodeSettings = [];
 
         // For disconnected scenarios, Arc Gateway must be disabled (no_arc)
@@ -3043,7 +3058,7 @@ function selectOption(category, value) {
         // Reset PE checkboxes UI
         document.querySelectorAll('input[name="pe-service"]').forEach(cb => cb.checked = false);
     } else if (category === 'ip') {
-        state.infra = null; state.infraCidr = null; state.infraCidrAuto = true; state.infraGateway = null; state.infraGatewayManual = false; state.infraPoolManual = false; state.infraPoolEndAuto = false; state.infraVlan = 'default'; state.infraVlanId = null;
+        state.infra = null; state.infraCidr = null; state.infraCidrAuto = true; state.infraGateway = null; state.infraGatewayManual = false; state.infraPoolManual = false; state.infraPoolEndAuto = false; state.arbReservedRangeMode = null; state.proxyServerIp = null; state.infraVlan = 'default'; state.infraVlanId = null;
         state.nodeSettings = [];
     } else if (category === 'infraVlan') {
         state.infraVlan = value;
@@ -4121,24 +4136,6 @@ function updateUI() {
         reportUiError(e, 'renderRackAwareTorUi');
     }
 
-    // Report button gating (Step 16)
-    const reportBtn = document.getElementById('generate-report-btn');
-    if (reportBtn) {
-        const readiness = getReportReadiness();
-        reportBtn.disabled = !readiness.ready;
-        reportBtn.title = readiness.ready ? 'Generate a configuration report' : ('Missing: ' + readiness.missing.join(', '));
-    }
-
-    // ARM parameters button gating (Step 16)
-    const armBtn = document.getElementById('generate-arm-btn');
-    if (armBtn) {
-        const readiness = getArmReadiness();
-        armBtn.disabled = !readiness.ready;
-        armBtn.title = readiness.ready
-            ? ('Open ARM parameters JSON (placeholders: ' + (readiness.placeholders || []).join(', ') + ')')
-            : ('Missing: ' + readiness.missing.join(', '));
-    }
-
     // Sizer transfer button gating — enabled once scenario and nodes are chosen
     const sizerBtn = document.getElementById('transfer-to-sizer-btn');
     if (sizerBtn) {
@@ -5009,6 +5006,7 @@ function updateUI() {
         if (infraInputGateway && state.infraGateway) {
             infraInputGateway.value = state.infraGateway;
         }
+        renderInfraProxyField();
     }
 
 
@@ -5745,6 +5743,26 @@ function updateUI() {
 
     // Auto-fill Infrastructure Network CIDR from node IP CIDRs.
     autoFillInfraCidrFromNodes();
+
+    renderInfraReservedRangeNote();
+
+    // Report button gating (Step 16)
+    const reportBtn = document.getElementById('generate-report-btn');
+    if (reportBtn) {
+        const readiness = getReportReadiness();
+        reportBtn.disabled = !readiness.ready;
+        reportBtn.title = readiness.ready ? 'Generate a configuration report' : ('Missing: ' + readiness.missing.join(', '));
+    }
+
+    // ARM parameters button gating (Step 16)
+    const armBtn = document.getElementById('generate-arm-btn');
+    if (armBtn) {
+        const readiness = getArmReadiness();
+        armBtn.disabled = !readiness.ready;
+        armBtn.title = readiness.ready
+            ? ('Open ARM parameters JSON (placeholders: ' + (readiness.placeholders || []).join(', ') + ')')
+            : ('Missing: ' + readiness.missing.join(', '));
+    }
 
     // Re-sync visual selection after constraint logic may have mutated state.
     document.querySelectorAll('.option-card').forEach(card => {
@@ -6540,8 +6558,11 @@ function updateStepIndicators() {
             if (!state.infraCidr) return false;
             // Infrastructure IP Pool (start and end) must be set
             if (!state.infra || !state.infra.start || !state.infra.end) return false;
+            if (!isInfraReservedRangeEligible()) return false;
             // Default Gateway is required for static IP
             if (state.ip === 'static' && !state.infraGateway) return false;
+            // Proxy server IP is required when proxy is enabled
+            if (getProxyServerIpError(state)) return false;
             return true;
         } },
         { id: 'step-5-5', validation: () => state.storagePoolConfiguration !== null },
@@ -6870,7 +6891,10 @@ function updateSummary() {
     let connectivityRows = '';
     if (state.outbound) connectivityRows += renderRow('Outbound', escapeHtml(formatOutbound(state.outbound)));
     if (state.arc) connectivityRows += renderRow('Arc Gateway', state.arc === 'arc_gateway' ? 'Enabled' : 'Disabled');
-    if (state.proxy) connectivityRows += renderRow('Proxy', state.proxy === 'no_proxy' ? 'Disabled' : 'Enabled');
+    if (state.proxy) {
+        const proxyIp = state.proxy === 'proxy' && state.proxyServerIp ? ` (${escapeHtml(state.proxyServerIp)})` : '';
+        connectivityRows += renderRow('Proxy', state.proxy === 'no_proxy' ? 'Disabled' : 'Enabled' + proxyIp);
+    }
 
     // Step 12–14: Infrastructure network
     let infraNetworkRows = '';
@@ -7491,13 +7515,169 @@ function markInfraPoolEndManual() {
 }
 
 function updateInfraNetwork() {
+    syncInfraProxyFromInput();
     validateInfraNetworkInputs();
+    renderInfraProxyField();
+    renderInfraReservedRangeNote();
     updateSummary();
     updateUI();
     if (typeof renderInfraSubnetBar === 'function') {
         renderInfraSubnetBar();
     }
     saveStateToLocalStorage();
+}
+
+function isProxyServerIpRequired(s) {
+    return Boolean(s && s.proxy === 'proxy');
+}
+
+// Returns '' when no proxy IP is required or it is valid; otherwise a message.
+function getProxyServerIpError(s) {
+    if (!isProxyServerIpRequired(s)) return '';
+    const label = s.outbound === 'private' ? 'Azure Firewall private IP' : 'Proxy server IP';
+    const value = String(s.proxyServerIp || '').trim();
+    if (!value) return `Enter the ${label} address.`;
+    const ipv4Regex = /^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+    if (!ipv4Regex.test(value)) {
+        return `${label} must be an IPv4 address only, without http://, a port or a prefix length (for example 192.168.1.50).`;
+    }
+    const ipL = ipToLong(value);
+    const overlap = getReservedRangeOverlap(ipL, ipL);
+    if (overlap && overlap.tier === 'arb') {
+        return `${label} ${value} is inside ${overlap.range}, which Arc Resource Bridge reserves in every Azure Local version. Use an address outside 10.96.0.0/24 and 10.244.0.0/16.`;
+    }
+    if (overlap && !isAksServiceRangeAcknowledged(s)) {
+        const blocker = getAksServiceRangeAckBlocker(s);
+        if (blocker === 'aks_workloads') {
+            return `${label} ${value} is inside the AKS service range (10.96.0.0/12). This design includes AKS-based workloads from the Sizer; AKS on Azure Local always reserves 10.96.0.0/12 and inherits this proxy. Use an address outside 10.96.0.0/12.`;
+        }
+        if (blocker === 'disconnected') {
+            return `${label} ${value} is inside the Kubernetes service range (10.96.0.0/12). Disconnected deployments still reserve 10.96.0.0/12. Use an address outside 10.96.0.0/12.`;
+        }
+        if (s.arbReservedRangeMode === 'pre_2610_or_aks') {
+            return `${label} ${value} is inside 10.96.0.0/12, which clusters created before Azure Local 2610 and AKS on Azure Local reserve. Use an address outside 10.96.0.0/12, or change the deployment selection above.`;
+        }
+        return `${label} ${value} is inside the Kubernetes service range (10.96.0.0/12). Select the Azure Local deployment above to continue.`;
+    }
+    if (s.infra && s.infra.start && s.infra.end && ipv4Regex.test(s.infra.start) && ipv4Regex.test(s.infra.end)
+        && ipL >= ipToLong(s.infra.start) && ipL <= ipToLong(s.infra.end)) {
+        return `${label} ${value} can't be inside the Infrastructure IP Pool (${s.infra.start} - ${s.infra.end}).`;
+    }
+    const nodes = Array.isArray(s.nodeSettings) ? s.nodeSettings : [];
+    for (let i = 0; i < nodes.length; i++) {
+        const nodeIp = String((nodes[i] && nodes[i].ipCidr) || '').split('/')[0].trim();
+        if (ipv4Regex.test(nodeIp) && ipToLong(nodeIp) === ipL) {
+            return `${label} ${value} can't be the same as ${String(nodes[i].name || '').trim() || 'Node ' + (i + 1)}'s IP address.`;
+        }
+    }
+    return '';
+}
+
+function syncInfraProxyFromInput() {
+    const input = document.getElementById('infra-proxy-ip');
+    if (input && isProxyServerIpRequired(state)) {
+        state.proxyServerIp = input.value.trim() || null;
+    }
+}
+
+function renderInfraProxyField() {
+    const section = document.getElementById('infra-proxy-section');
+    if (!section) return;
+    const required = isProxyServerIpRequired(state);
+    section.classList.toggle('hidden', !required);
+    if (!required) return;
+    const isPrivatePath = state.outbound === 'private';
+    const label = document.getElementById('infra-proxy-label');
+    if (label) label.textContent = isPrivatePath ? 'Azure Firewall Private IP (Explicit Proxy)' : 'Proxy Server IP Address';
+    const privateNote = document.getElementById('infra-proxy-private-note');
+    if (privateNote) privateNote.classList.toggle('hidden', !isPrivatePath);
+    const publicHelp = document.getElementById('infra-proxy-public-help');
+    if (publicHelp) publicHelp.classList.toggle('hidden', isPrivatePath);
+    const input = document.getElementById('infra-proxy-ip');
+    if (input && document.activeElement !== input) input.value = state.proxyServerIp || '';
+    const error = getProxyServerIpError(state);
+    const hasValue = Boolean(String(state.proxyServerIp || '').trim());
+    const err = document.getElementById('infra-proxy-error');
+    if (err) {
+        err.textContent = hasValue ? error : '';
+        err.classList.toggle('hidden', !hasValue || !error);
+    }
+    const succ = document.getElementById('infra-proxy-success');
+    if (succ) succ.classList.toggle('hidden', !hasValue || Boolean(error));
+}
+
+// Returns null when the span is usable, '' when the Step 15 acknowledgement box
+// explains the block, or an error message.
+function getInfraReservedRangeError(subject, overlap) {
+    if (!overlap) return null;
+    if (overlap.tier === 'arb') {
+        return `${subject} overlaps ${overlap.range}, which Arc Resource Bridge reserves in every Azure Local version. Choose a network outside 10.96.0.0/24 and 10.244.0.0/16.`;
+    }
+    if (isAksServiceRangeAcknowledged(state)) return null;
+    const blocker = getAksServiceRangeAckBlocker(state);
+    if (blocker === 'aks_workloads') {
+        return `${subject} is inside the AKS service range (10.96.0.0/12). This design includes AKS-based workloads from the Sizer (AKS Arc, Foundry, Edge RAG or Video Indexer). AKS on Azure Local always reserves 10.96.0.0/12 and this can't be changed. Choose a network outside 10.96.0.0/12, for example 10.0–10.95.x, 172.16.x or 192.168.x.`;
+    }
+    if (blocker === 'disconnected') {
+        return `${subject} is inside the Kubernetes service range (10.96.0.0/12). Disconnected deployments still reserve 10.96.0.0/12. Choose a network outside 10.96.0.0/12, for example 10.0–10.95.x, 172.16.x or 192.168.x.`;
+    }
+    if (state.arbReservedRangeMode === 'pre_2610_or_aks') {
+        return `${subject} is inside 10.96.0.0/12, which clusters created before Azure Local 2610 and AKS on Azure Local reserve. Choose a network outside 10.96.0.0/12, for example 10.0–10.95.x, 172.16.x or 192.168.x, or change the deployment selection above.`;
+    }
+    return '';
+}
+
+function isInfraReservedRangeEligible() {
+    const subnet = getIpv4SubnetInfo(state.infraCidr || '');
+    if (subnet && getInfraReservedRangeError('Infrastructure Network CIDR', getReservedRangeOverlap(subnet.network, subnet.broadcast)) !== null) return false;
+    const start = ipv4ToInt(state.infra && state.infra.start);
+    const end = ipv4ToInt(state.infra && state.infra.end);
+    return start === null || end === null || getInfraReservedRangeError('Infrastructure IP Pool', getReservedRangeOverlap(start, end)) === null;
+}
+
+function renderInfraReservedRangeNote() {
+    const note = document.getElementById('infra-aks-range-note');
+    if (!note) return;
+    const inAksBand = (startL, endL) => {
+        const overlap = getReservedRangeOverlap(startL, endL);
+        return Boolean(overlap && overlap.tier === 'aks');
+    };
+    const ipv4Regex = /^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+    const items = [];
+    const subnet = getIpv4SubnetInfo(state.infraCidr || '');
+    if (subnet && inAksBand(subnet.network, subnet.broadcast)) items.push(subnet.cidr + ' (infrastructure network)');
+    const proxyIp = String(state.proxyServerIp || '').trim();
+    if (isProxyServerIpRequired(state) && ipv4Regex.test(proxyIp) && inAksBand(ipToLong(proxyIp), ipToLong(proxyIp))) {
+        items.push(proxyIp + (state.outbound === 'private' ? ' (Azure Firewall private IP)' : ' (proxy server)'));
+    }
+    (Array.isArray(state.dnsServers) ? state.dnsServers : []).forEach(server => {
+        const ip = String(server || '').trim();
+        if (ipv4Regex.test(ip) && inAksBand(ipToLong(ip), ipToLong(ip))) items.push(ip + ' (DNS server)');
+    });
+    const show = items.length > 0 && !getAksServiceRangeAckBlocker(state);
+    note.classList.toggle('hidden', !show);
+    note.classList.toggle('visible', show);
+    const itemsLabel = document.getElementById('infra-aks-range-cidr');
+    if (itemsLabel) {
+        itemsLabel.textContent = items.length > 1
+            ? items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1] + ' are'
+            : (items[0] || '') + ' is';
+    }
+    note.querySelectorAll('[data-arb-range-mode]').forEach(card => {
+        const selected = card.dataset.arbRangeMode === state.arbReservedRangeMode;
+        card.classList.toggle('selected', selected);
+        card.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
+    const prompt = document.getElementById('arb-range-mode-prompt');
+    if (prompt) prompt.classList.toggle('hidden', Boolean(state.arbReservedRangeMode));
+}
+
+function selectArbReservedRangeMode(mode) { // eslint-disable-line no-unused-vars -- called from index.html onclick
+    state.arbReservedRangeMode = (mode === 'new_2610_no_aks' || mode === 'pre_2610_or_aks') ? mode : null;
+    updateInfraNetwork();
+    if (Array.isArray(state.dnsServers) && state.dnsServers.length > 0 && typeof validateAllDnsServers === 'function') {
+        validateAllDnsServers();
+    }
 }
 
 function validateInfraNetworkInputs() {
@@ -7553,11 +7733,6 @@ function validateInfraNetworkInputs() {
             n & 0xFF
         ].join('.');
     };
-    const reservedRanges = [
-        { name: '10.96.0.0/12', min: ipToLong('10.96.0.0'), max: ipToLong('10.111.255.255') },
-        { name: '10.244.0.0/16', min: ipToLong('10.244.0.0'), max: ipToLong('10.244.255.255') }
-    ];
-
     const ipv4Regex = /^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
     const hasRange = Boolean(start && end);
     let startL = null;
@@ -7581,31 +7756,19 @@ function validateInfraNetworkInputs() {
             return;
         }
 
-        const reservedPattern = /^10\.(?:9[6-9]|10[0-9]|11[0-1])\./;
-        const aksReservedPattern = /^10\.244\./;
-        if (reservedPattern.test(cidrIp) || aksReservedPattern.test(cidrIp)) {
-            if (err) {
-                err.innerText = 'Infrastructure Network CIDR cannot overlap with reserved subnets 10.96.0.0/12 or 10.244.0.0/16.';
-                err.classList.remove('hidden');
-            }
-            state.infra = null;
-            return;
-        }
-
         const cidrIpL = ipToLong(cidrIp);
         const mask = prefix === 0 ? 0 : ((0xFFFFFFFF << (32 - prefix)) >>> 0);
         networkL = (cidrIpL & mask) >>> 0;
         broadcastL = (networkL | ((~mask) >>> 0)) >>> 0;
 
-        for (const r of reservedRanges) {
-            if (networkL <= r.max && broadcastL >= r.min) {
-                if (err) {
-                    err.innerText = `Infrastructure Network CIDR overlaps with reserved subnet ${r.name}.`;
-                    err.classList.remove('hidden');
-                }
-                state.infra = null;
-                return;
+        const cidrReservedError = getInfraReservedRangeError('Infrastructure Network CIDR', getReservedRangeOverlap(networkL, broadcastL));
+        if (cidrReservedError !== null) {
+            if (err && cidrReservedError) {
+                err.innerText = cidrReservedError;
+                err.classList.remove('hidden');
             }
+            state.infra = null;
+            return;
         }
 
         // Node IP containment validation
@@ -7780,21 +7943,25 @@ function validateInfraNetworkInputs() {
     }
 
     // Check Overlaps
-    for (const r of reservedRanges) {
-        if (startL <= r.max && endL >= r.min) {
-            if (err) {
-                err.innerText = `Range overlaps with reserved subnet ${r.name}.`;
-                err.classList.remove('hidden');
-            }
-            state.infra = null;
-            return;
+    const poolReservedOverlap = getReservedRangeOverlap(startL, endL);
+    const poolReservedError = getInfraReservedRangeError('Infrastructure IP Pool', poolReservedOverlap);
+    if (poolReservedError !== null) {
+        if (err && poolReservedError) {
+            err.innerText = poolReservedError;
+            err.classList.remove('hidden');
         }
+        state.infra = null;
+        return;
     }
 
     // Valid
     state.infra = { start, end };
     if (succ) {
-        succ.innerText = `✓ Valid Range (${count} IPs)`;
+        const cidrReservedOverlap = networkL !== null ? getReservedRangeOverlap(networkL, broadcastL) : null;
+        const usesAksServiceRange = Boolean(poolReservedOverlap || cidrReservedOverlap);
+        succ.innerText = usesAksServiceRange
+            ? `✓ Valid Range (${count} IPs) — allowed for new Azure Local 2610+ deployments without AKS`
+            : `✓ Valid Range (${count} IPs)`;
         succ.classList.remove('hidden');
     }
 
@@ -7812,7 +7979,10 @@ function validateInfraNetworkInputs() {
         } else if (!ipv4Regex.test(gateway)) {
             state.infraGateway = null;
             if (gwErr) {
-                gwErr.innerText = 'Invalid Default Gateway format. Example: 192.168.1.1';
+                const withoutPrefix = gateway.replace(/\/\d{1,2}$/, '');
+                gwErr.innerText = (withoutPrefix !== gateway && ipv4Regex.test(withoutPrefix))
+                    ? `Enter the Default Gateway without a prefix length, for example ${withoutPrefix}.`
+                    : 'Invalid Default Gateway format. Example: 192.168.1.1';
                 gwErr.classList.remove('hidden');
             }
         } else if (!cidr || networkL === null || broadcastL === null) {
@@ -8040,6 +8210,7 @@ function autoFillInfraNetworkFromNodes() {
 
     const filled = [];
     const skipped = [];
+    let resetGatewayManualAfterValidation = false;
 
     // CIDR — auto-fill unless the user manually edited it.
     if (cidrInput && state.infraCidrAuto !== false && result.cidr) {
@@ -8055,32 +8226,53 @@ function autoFillInfraNetworkFromNodes() {
         filled.push('CIDR');
     }
 
+    // Manual gateway/pool values are kept only while they still fit the CIDR in
+    // effect after the step above; stale values (e.g. from a template) are replaced.
+    const targetSubnet = getIpv4SubnetInfo(cidrInput ? cidrInput.value.trim() : result.cidr);
+    const fitsTargetCidr = (ip) => {
+        const value = String(ip || '').trim();
+        if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(value)) return false;
+        const ipL = ipv4ToInt(value);
+        return Boolean(targetSubnet && ipL !== null && ipL > targetSubnet.network && ipL < targetSubnet.broadcast);
+    };
+
     // Gateway — auto-fill unless the user manually edited it.
     if (gwInput && !gwInput.disabled && state.ip === 'static' && result.gateway) {
-        if (!state.infraGatewayManual) {
-            gwInput.value = result.gateway;
-            filled.push('gateway' + (result.gatewayShifted ? ' (shifted to broadcast-1 — .1 was in use by a node)' : ''));
-        } else {
+        if (state.infraGatewayManual && fitsTargetCidr(gwInput.value)) {
             skipped.push('gateway (kept your manual value)');
+        } else if (fitsTargetCidr(result.gateway)) {
+            const replacedManual = state.infraGatewayManual && gwInput.value.trim();
+            gwInput.value = result.gateway;
+            if (replacedManual) resetGatewayManualAfterValidation = true;
+            filled.push(replacedManual
+                ? 'gateway (replaced ' + replacedManual + ', which is not a valid address in ' + targetSubnet.cidr + ')'
+                : 'gateway' + (result.gatewayShifted ? ' (shifted to broadcast-1 — .1 was in use by a node)' : ''));
+        } else {
+            skipped.push('gateway (derived gateway is outside your Infrastructure CIDR)');
         }
     }
 
     // Pool — auto-fill unless the user manually edited either field.
     if (startInput && endInput && result.poolStart && result.poolEnd) {
-        if (!state.infraPoolManual) {
+        if (state.infraPoolManual && fitsTargetCidr(startInput.value) && fitsTargetCidr(endInput.value)) {
+            skipped.push('IP Pool (kept your manual values)');
+        } else if (fitsTargetCidr(result.poolStart) && fitsTargetCidr(result.poolEnd)) {
+            const replacedManual = state.infraPoolManual;
             startInput.value = result.poolStart;
             endInput.value = result.poolEnd;
             endInput.dataset.autoMinimumEnd = 'true';
             state.infraPoolEndAuto = true;
-            filled.push('IP Pool');
+            state.infraPoolManual = false;
+            filled.push(replacedManual ? 'IP Pool (replaced values that are not valid in ' + targetSubnet.cidr + ')' : 'IP Pool');
         } else {
-            skipped.push('IP Pool (kept your manual values)');
+            skipped.push('IP Pool (derived pool is outside your Infrastructure CIDR)');
         }
     }
 
     // Re-run validation to refresh state.infra, gateway state, and the
     // success / error banners.
     updateInfraNetwork();
+    if (resetGatewayManualAfterValidation) state.infraGatewayManual = false;
 
     // Toast the outcome.
     if (typeof showNotification === 'function') {
@@ -9415,6 +9607,12 @@ function migrateDesignerState(candidate) {
         candidate.disaggStorageType = 'iscsi_6nic';
         migrations.push('retired 4-NIC iSCSI layout');
     }
+    if (candidate.arbReservedRangeMode !== null
+        && candidate.arbReservedRangeMode !== 'new_2610_no_aks'
+        && candidate.arbReservedRangeMode !== 'pre_2610_or_aks') {
+        candidate.arbReservedRangeMode = null;
+        migrations.push('unrecognised Step 15 deployment selection');
+    }
     if (Array.isArray(candidate.sdnFeatures)) {
         const supportedSdnFeatures = candidate.sdnFeatures.filter(feature => feature === 'lnet' || feature === 'nsg');
         if (supportedSdnFeatures.length !== candidate.sdnFeatures.length) {
@@ -10497,6 +10695,7 @@ function showTemplates() {
                 outbound: 'public',
                 arc: 'arc_gateway',
                 proxy: 'proxy',
+                proxyServerIp: '192.168.1.250',
                 ip: 'static',
                 infraCidr: '192.168.1.0/24',
                 infra: { start: '192.168.1.66', end: '192.168.1.71' },
@@ -10933,6 +11132,7 @@ function loadTemplate(templateIndex) {
             state.infraGateway = config.infraGateway;
             state.infraGatewayManual = true;
         }
+        if (config.proxyServerIp) state.proxyServerIp = config.proxyServerIp;
 
         if (config.infraVlan) selectOption('infraVlan', config.infraVlan);
         if (config.activeDirectory) selectOption('activeDirectory', config.activeDirectory);

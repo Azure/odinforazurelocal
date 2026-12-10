@@ -18,6 +18,8 @@
     --subtle-bg-hover: rgba(255, 255, 255, 0.06);
     --disclaimer-bg: rgba(255, 193, 7, 0.15);
     --disclaimer-border: rgba(255, 193, 7, 0.4);
+    --choice-card-bg: rgba(255, 255, 255, 0.14);
+    --choice-card-border: rgba(255, 255, 255, 0.45);
     --nav-height: 56px;
 }
 
@@ -1491,6 +1493,104 @@ header .header-description {
 .info-box.warning {
     background: rgba(239, 68, 68, 0.1);
     border-left-color: #ef4444;
+}
+
+.info-box.caution {
+    background: rgba(245, 158, 11, 0.1);
+    border-left-color: var(--warning);
+}
+
+.info-box.caution strong {
+    color: var(--text-primary);
+}
+
+.arb-range-mode {
+    margin: 1rem 0 0 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.arb-range-mode legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+    padding: 0;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.arb-range-mode-required {
+    padding: 0.1rem 0.5rem;
+    border: 1px solid var(--warning);
+    border-radius: 12px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.arb-range-mode-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.arb-range-mode-options .option-card {
+    width: 100%;
+    padding: 1rem 2.75rem 1rem 1.25rem;
+    background: var(--choice-card-bg);
+    border: 2px solid var(--choice-card-border);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    color: var(--text-primary);
+    font: inherit;
+    text-align: left;
+}
+
+.arb-range-mode-options .option-card:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 3px;
+}
+
+.arb-range-mode-options .option-card:hover {
+    background: var(--choice-card-bg);
+    border-color: var(--accent-blue);
+}
+
+.arb-range-mode-options .option-card:not(.selected)::after {
+    content: '';
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--choice-card-border);
+    border-radius: 50%;
+    box-sizing: border-box;
+}
+
+.arb-range-mode-options .option-card.selected {
+    background: var(--choice-card-bg);
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 0 2px var(--accent-blue), 0 4px 20px rgba(0, 120, 212, 0.3);
+}
+
+.arb-range-mode-options .option-card .option-card-description {
+    color: var(--text-primary);
+}
+
+.arb-range-mode-prompt {
+    margin: 0.75rem 0 0 0;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+@media (max-width: 768px) {
+    .arb-range-mode-options {
+        grid-template-columns: 1fr;
+    }
 }
 
 .info-box strong {

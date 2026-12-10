@@ -8,6 +8,18 @@ for the current release decision.
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- **Arc Resource Bridge 1.8.0 reserved ranges ([#322](https://github.com/Azure/odinforazurelocal/issues/322))** - Align Designer validation with Azure Local 2610, where new deployments reserve only `10.96.0.0/24` for Arc Resource Bridge services. `10.96.0.0/24` and `10.244.0.0/16` remain blocked in every case. When infrastructure addresses fall in the rest of `10.96.0.0/12`, Step 15 requires a deployment choice before it can be completed: **New deployment on Azure Local 2610 or later** (AKS will not be used) allows the range; **Created before 2610, or AKS will be used** blocks it, because those clusters and AKS on Azure Local reserve `10.96.0.0/12` and AKS does not support a custom service range. DNS servers follow the same choice. The choice is not offered for disconnected deployments or designs with AKS-based Sizer workloads (AKS Arc, Foundry, Edge RAG, Video Indexer). The Configuration Report and Markdown export show separate Arc Resource Bridge and AKS checks, flag allowed `10.96.0.0/12` ranges as warnings, and link to the Azure Local reserved IP ranges guidance. Step 15 and proxy help text describe the 2610 and pre-2610 ranges. The new `arbReservedRangeMode` field is added to the Designer JSON schema; ARM output is unchanged.
+- **Proxy server IP validation ([#322](https://github.com/Azure/odinforazurelocal/issues/322))** - When Proxy is enabled, Step 15 (Infrastructure Network) now requires the proxy server IPv4 address; for Private Path it asks for the Azure Firewall private IP (Azure Firewall Explicit Proxy). The address is rejected inside `10.96.0.0/24` or `10.244.0.0/16`, inside the Infrastructure IP Pool, or when it matches a node IP. An address elsewhere in `10.96.0.0/12` follows the Step 15 deployment choice, which now also appears when only the proxy IP or a DNS server is in that range. The Designer summary, Configuration Report and Markdown export show the proxy IP, and the report adds proxy reserved-range checks. Step 11 explains that the proxy IP is entered on Step 15. The new `proxyServerIp` field is added to the Designer JSON schema; ARM output is unchanged.
+
+### Fixed
+
+- **Configuration Report PDF export** - Avoid an empty final page slice that could cause large reports, including offline disaggregated designs, to fail during PDF generation.
+- **Infrastructure auto-fill kept stale gateway and pool values** - **Auto-fill from Node IPs** kept a gateway or IP pool marked as manual, including values restored from a template or saved session, even when they were outside the Infrastructure CIDR. Auto-fill now keeps manual values only while they are valid addresses in that CIDR, otherwise replaces them with the derived values, and reports each replacement in its notification. A gateway entered with a prefix length (for example `10.100.0.1/24`) now gets an error explaining to remove the prefix instead of a generic format error.
+
 ## [0.23.10] - 2026-12-03
 
 ### Security

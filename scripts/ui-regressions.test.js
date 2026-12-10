@@ -841,6 +841,85 @@ test('Infrastructure pool ownership and invalid addresses control real output re
     });
 });
 
+test('Automatic infrastructure CIDR updates the reserved notice and outputs on the same node edit', { timeout: 90000 }, async t => {
+    await visit(t, '/index.html?ui=auto-cidr-reserved-range', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await loadTemplate(page, '2-Node Standard Cluster');
+        await page.getByRole('button', { name: '💾 Export', exact: true }).click();
+        const payload = JSON.parse(await downloadText(page, page.getByRole('dialog').getByRole('button', { name: 'Export JSON', exact: true })));
+        payload.state.nodes = '1';
+        payload.state.nodeSettings = payload.state.nodeSettings.slice(0, 1);
+        payload.state.infraCidrAuto = true;
+        await page.getByRole('button', { name: '📁 Import', exact: true }).click();
+        const [chooser] = await Promise.all([
+            page.waitForEvent('filechooser'),
+            page.getByText('Import ODIN Designer Configuration', { exact: true }).click()
+        ]);
+        await chooser.setFiles({ name: 'designer.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload)) });
+        await expect(page.locator('#step-3 .node-chip').filter({ hasText: /^1$/ })).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.getByRole('textbox', { name: /^IPv4 CIDR/ })).toHaveCount(1);
+        const nodeIp = page.getByRole('textbox', { name: /^IPv4 CIDR/ }).first();
+        const originalIp = await nodeIp.inputValue();
+        await expect(page.locator('#generate-report-btn')).toBeEnabled();
+        await expect(page.locator('#generate-arm-btn')).toBeEnabled();
+        await expect(page.locator('#infra-aks-range-note')).not.toBeVisible();
+
+        await edit(nodeIp, '10.100.0.2/24');
+        await expect(page.locator('#infra-cidr')).toHaveValue('10.100.0.0/24');
+        await expect(page.locator('#infra-aks-range-note')).toBeVisible();
+        await expect(page.locator('[data-arb-range-mode="new_2610_no_aks"]')).toBeVisible();
+        await expect(page.locator('#generate-report-btn')).toBeDisabled();
+        await expect(page.locator('#generate-arm-btn')).toBeDisabled();
+        await expect(page.locator('#wizard-progress-text')).not.toContainText('100%');
+
+        await edit(nodeIp, originalIp);
+        await expect(page.locator('#infra-aks-range-note')).not.toBeVisible();
+        await expect(page.locator('#generate-report-btn')).toBeEnabled();
+        await expect(page.locator('#generate-arm-btn')).toBeEnabled();
+        await expect(page.locator('#wizard-progress-text')).toContainText('100%');
+    });
+});
+
+test('Imported reserved infrastructure requires an eligible deployment choice', { timeout: 90000 }, async t => {
+    await visit(t, '/index.html?ui=import-reserved-infrastructure', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await loadTemplate(page, '2-Node Standard Cluster');
+        await page.getByRole('button', { name: '💾 Export', exact: true }).click();
+        const payload = JSON.parse(await downloadText(page, page.getByRole('dialog').getByRole('button', { name: 'Export JSON', exact: true })));
+        Object.assign(payload.state, {
+            infraCidr: '10.100.0.0/24', infraCidrAuto: false,
+            infra: { start: '10.100.0.10', end: '10.100.0.20' }, infraGateway: '10.100.0.1',
+            infraGatewayManual: true, infraPoolManual: true, dnsServers: ['192.168.1.254'], proxy: 'no_proxy'
+        });
+        payload.state.nodeSettings.forEach((node, index) => { node.ipCidr = '10.100.0.' + (index + 2) + '/24'; });
+        for (const mode of [null, 'unknown', 'pre_2610_or_aks', 'new_2610_no_aks']) {
+            payload.state.arbReservedRangeMode = mode;
+            await page.getByRole('button', { name: '📁 Import', exact: true }).click();
+            const [chooser] = await Promise.all([
+                page.waitForEvent('filechooser'),
+                page.getByText('Import ODIN Designer Configuration', { exact: true }).click()
+            ]);
+            await chooser.setFiles({ name: 'designer.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload)) });
+            await expect(page.locator('#infra-cidr')).toHaveValue('10.100.0.0/24');
+            await expect(page.locator('#infra-ip-start')).toHaveValue('10.100.0.10');
+            await expect(page.locator('#infra-ip-end')).toHaveValue('10.100.0.20');
+            await expect(page.locator('#infra-default-gateway')).toHaveValue('10.100.0.1');
+            const allowed = mode === 'new_2610_no_aks';
+            await expect(page.locator('[data-arb-range-mode="pre_2610_or_aks"]')).toHaveAttribute('aria-pressed', String(mode === 'pre_2610_or_aks'));
+            await expect(page.locator('[data-arb-range-mode="new_2610_no_aks"]')).toHaveAttribute('aria-pressed', String(allowed));
+            await expect(page.locator('#generate-report-btn')).toHaveJSProperty('disabled', !allowed);
+            await expect(page.locator('#generate-arm-btn')).toHaveJSProperty('disabled', !allowed);
+            if (allowed) await expect(page.locator('#wizard-progress-text')).toContainText('100%');
+            else await expect(page.locator('#wizard-progress-text')).not.toContainText('100%');
+        }
+        await page.locator('[data-arb-range-mode="pre_2610_or_aks"]').click();
+        await expect(page.locator('#generate-report-btn')).toBeDisabled();
+        await page.locator('[data-arb-range-mode="new_2610_no_aks"]').click();
+        await expect(page.locator('#generate-report-btn')).toBeEnabled();
+        await expect(page.locator('#generate-arm-btn')).toBeEnabled();
+    });
+});
+
 test('Switchless three/four-node storage requires distinct custom subnets and survives switched inverse', { timeout: 90000 }, async t => {
     await visit(t, '/index.html?ui=switchless-subnets', async page => {
         await page.getByRole('button', { name: 'Skip', exact: true }).click();
@@ -1045,6 +1124,52 @@ test('Offline report diagram bundle matches the source SVG assets', async () => 
     }
 });
 
+test('Report PDF pagination covers every source pixel without empty slices', async () => {
+    const source = await fs.readFile(path.resolve('report', 'report.js'), 'utf8');
+    const exportFunction = source.slice(source.indexOf('function exportReportPDF()'));
+    for (const height of [1, 2529, 2530, 2531, 10000]) {
+        const slices = [];
+        await new Promise((resolve, reject) => {
+            const canvas = { width: 1800, height };
+            const document = {
+                querySelector: () => ({ querySelectorAll: () => [] }),
+                createElement: () => {
+                    let sliceHeight = 0;
+                    return {
+                        set height(value) { sliceHeight = Math.floor(value); },
+                        getContext: () => ({ drawImage: (...args) => slices.push([args[2], sliceHeight]) }),
+                        toDataURL: () => sliceHeight ? 'png' : 'data:,'
+                    };
+                }
+            };
+            class Pdf {
+                constructor() { this.internal = { pageSize: { getWidth: () => 210, getHeight: () => 297 } }; }
+                setFontSize() {}
+                setTextColor() {}
+                text() {}
+                addPage() {}
+                addImage(png) { assert.equal(png, 'png'); }
+                save() { resolve(); }
+            }
+            const window = {
+                getComputedStyle: () => ({ backgroundColor: '#fff' }),
+                jspdf: { jsPDF: Pdf }
+            };
+            document.body = { classList: { contains: () => false } };
+            const context = { document, window, html2canvas: () => Promise.resolve(canvas),
+                console: { error: (_, error) => reject(error) }, alert: () => {} };
+            vm.runInNewContext(exportFunction + '\nexportReportPDF();', context);
+        });
+        let next = 0;
+        for (const [start, sliceHeight] of slices) {
+            assert.equal(start, next);
+            assert.ok(sliceHeight > 0);
+            next += sliceHeight;
+        }
+        assert.equal(next, height);
+    }
+});
+
 for (const [label, template] of [
     ['hci', '2-Node Standard Cluster'],
     ['disaggregated', '64-Node Disaggregated Storage Cluster']
@@ -1133,7 +1258,7 @@ for (const [label, template] of [
                     report.once('dialog', async dialog => {
                         const message = dialog.message();
                         await dialog.accept();
-                        reject(new Error(message));
+                        reject(new Error(message + ' ' + exportErrors.join(' ')));
                     });
                 });
                 const download = report.waitForEvent('download', { timeout: 100000 });

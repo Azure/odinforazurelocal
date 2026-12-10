@@ -1737,12 +1737,12 @@
                 document.body.appendChild(succDiv);
                 
                 validateAllDnsServers();
-                const result = errDiv.innerText.includes('AKS subnet');
+                const result = errDiv.innerText.includes('Arc Resource Bridge reserves');
                 
                 errDiv.remove();
                 succDiv.remove();
                 state.dnsServers = origServers;
-                return assert(result, 'DNS in 10.96.0.0/12 shows AKS error', true, result);
+                return assert(result, 'DNS in 10.96.0.0/24 shows Arc Resource Bridge reserved-range error', true, result);
             })(),
             (function() {
                 const origServers = [...state.dnsServers];
@@ -1758,12 +1758,12 @@
                 document.body.appendChild(succDiv);
                 
                 validateAllDnsServers();
-                const result = errDiv.innerText.includes('AKS subnet');
+                const result = errDiv.innerText.includes('Arc Resource Bridge reserves');
                 
                 errDiv.remove();
                 succDiv.remove();
                 state.dnsServers = origServers;
-                return assert(result, 'DNS in 10.244.0.0/16 shows AKS error', true, result);
+                return assert(result, 'DNS in 10.244.0.0/16 shows Arc Resource Bridge reserved-range error', true, result);
             })(),
             (function() {
                 const origServers = [...state.dnsServers];
@@ -1785,6 +1785,240 @@
                 succDiv.remove();
                 state.dnsServers = origServers;
                 return assert(result, 'DNS outside AKS range passes', true, result);
+            })()
+        ]);
+
+        testSuite('Reserved Kubernetes ranges (Arc Resource Bridge 1.8.0 / AKS)', 'utils.js, script.js, dns.js', [
+            (() => {
+                const tier = ip => {
+                    const overlap = getReservedRangeOverlap(ipToLong(ip), ipToLong(ip));
+                    return overlap ? overlap.tier : 'none';
+                };
+                const actual = ['10.95.255.255', '10.96.0.0', '10.96.0.255', '10.96.1.0', '10.111.255.255',
+                    '10.112.0.0', '10.244.0.1', '10.245.0.0'].map(tier).join(',');
+                const spanning = getReservedRangeOverlap(ipToLong('10.95.0.0'), ipToLong('10.97.255.255'));
+                const expected = 'none,arb,arb,aks,aks,none,arb,none';
+                return assert(actual === expected && spanning && spanning.tier === 'arb',
+                    'Classifier boundaries: ARB 10.96.0.0/24 + 10.244.0.0/16 always, rest of 10.96.0.0/12 is AKS-only',
+                    expected + ' / spanning=arb', actual + ' / spanning=' + (spanning && spanning.tier));
+            })(),
+            (() => {
+                const disconnected = getAksServiceRangeAckBlocker({ scenario: 'disconnected' });
+                const aksWorkloads = ['aks', 'foundry', 'edgerag', 'videoindexer']
+                    .every(type => getAksServiceRangeAckBlocker({ scenario: 'connected', sizerWorkloads: [{ type: 'vm' }, { type }] }) === 'aks_workloads');
+                const vmOnly = getAksServiceRangeAckBlocker({ scenario: 'connected', sizerWorkloads: [{ type: 'vm' }, { type: 'avd' }] });
+                const ackIgnored = isAksServiceRangeAcknowledged({ scenario: 'connected', arbReservedRangeMode: 'new_2610_no_aks', sizerWorkloads: [{ type: 'aks' }] });
+                const ackHonoured = isAksServiceRangeAcknowledged({ scenario: 'connected', arbReservedRangeMode: 'new_2610_no_aks' });
+                const pre2610Blocked = !isAksServiceRangeAcknowledged({ scenario: 'connected', arbReservedRangeMode: 'pre_2610_or_aks' });
+                return assert(disconnected === 'disconnected' && aksWorkloads && vmOnly === null && !ackIgnored && ackHonoured && pre2610Blocked,
+                    'Only "new 2610+, no AKS" allows 10.96.0.0/12, and never for disconnected or AKS-based Sizer workloads',
+                    'disconnected / aks_workloads / null / false / true / true',
+                    [disconnected, aksWorkloads, vmOnly, ackIgnored, ackHonoured, pre2610Blocked].join(' / '));
+            })(),
+            (() => {
+                const previousState = JSON.parse(JSON.stringify(state));
+                const previousSave = saveStateToLocalStorage;
+                const previousUi = updateUI;
+                const host = document.createElement('div');
+                host.innerHTML = '<input id="infra-cidr" value="10.100.0.0/24"><input id="infra-ip-start" value="10.100.0.10">'
+                    + '<input id="infra-ip-end" value="10.100.0.20"><input id="infra-default-gateway" value="10.100.0.1">'
+                    + '<div id="infra-aks-range-note" class="hidden"><span id="infra-aks-range-cidr"></span>'
+                    + '<button type="button" data-arb-range-mode="new_2610_no_aks" aria-pressed="false"></button>'
+                    + '<button type="button" data-arb-range-mode="pre_2610_or_aks" aria-pressed="false"></button>'
+                    + '<p id="arb-range-mode-prompt"></p></div>'
+                    + '<div id="infra-ip-error" class="hidden"></div><div id="infra-ip-success" class="hidden"></div>'
+                    + '<div id="infra-gateway-error" class="hidden"></div><div id="infra-gateway-success" class="hidden"></div>';
+                document.body.appendChild(host);
+                const note = host.querySelector('#infra-aks-range-note');
+                const err = host.querySelector('#infra-ip-error');
+                const setRange = (cidr, start, end, gateway) => {
+                    host.querySelector('#infra-cidr').value = cidr;
+                    host.querySelector('#infra-ip-start').value = start;
+                    host.querySelector('#infra-ip-end').value = end;
+                    host.querySelector('#infra-default-gateway').value = gateway;
+                };
+                try {
+                    saveStateToLocalStorage = () => {};
+                    updateUI = () => {};
+                    Object.assign(state, getInitialWizardState(), {
+                        scenario: 'connected', ip: 'static', infraGatewayManual: true, dnsServers: []
+                    });
+                    updateInfraNetwork();
+                    const newCard = host.querySelector('[data-arb-range-mode="new_2610_no_aks"]');
+                    const preCard = host.querySelector('[data-arb-range-mode="pre_2610_or_aks"]');
+                    const prompt = host.querySelector('#arb-range-mode-prompt');
+                    const pending = state.infra === null && !note.classList.contains('hidden')
+                        && err.classList.contains('hidden') && !prompt.classList.contains('hidden')
+                        && newCard.getAttribute('aria-pressed') === 'false' && preCard.getAttribute('aria-pressed') === 'false'
+                        && host.querySelector('#infra-aks-range-cidr').textContent === '10.100.0.0/24 (infrastructure network) is'
+                        && getArmReadiness().missing.includes('Infrastructure IP Pool (Start/End)');
+                    selectArbReservedRangeMode('pre_2610_or_aks');
+                    const preBlocked = state.infra === null && !note.classList.contains('hidden')
+                        && prompt.classList.contains('hidden') && preCard.getAttribute('aria-pressed') === 'true'
+                        && !err.classList.contains('hidden') && err.textContent.includes('before Azure Local 2610');
+                    selectArbReservedRangeMode('new_2610_no_aks');
+                    const allowed = !!state.infra && state.infraGateway === '10.100.0.1'
+                        && host.querySelector('#infra-ip-success').textContent.includes('2610+')
+                        && newCard.getAttribute('aria-pressed') === 'true' && newCard.classList.contains('selected')
+                        && preCard.getAttribute('aria-pressed') === 'false' && err.classList.contains('hidden');
+                    state.sizerWorkloads = [{ type: 'foundry' }];
+                    updateInfraNetwork();
+                    const aksBlocked = state.infra === null && note.classList.contains('hidden')
+                        && err.textContent.includes('AKS-based workloads');
+                    state.sizerWorkloads = null;
+                    state.scenario = 'disconnected';
+                    updateInfraNetwork();
+                    const disconnectedBlocked = state.infra === null && err.textContent.includes('Disconnected deployments');
+                    state.scenario = 'connected';
+                    setRange('10.96.0.0/24', '10.96.0.10', '10.96.0.20', '10.96.0.1');
+                    updateInfraNetwork();
+                    const arbBlocked = state.infra === null && note.classList.contains('hidden')
+                        && err.textContent.includes('every Azure Local version');
+                    setRange('192.0.2.0/24', '192.0.2.10', '192.0.2.20', '192.0.2.1');
+                    updateInfraNetwork();
+                    const safe = !!state.infra && note.classList.contains('hidden')
+                        && !host.querySelector('#infra-ip-success').textContent.includes('2610+');
+                    return assert(pending && preBlocked && allowed && aksBlocked && disconnectedBlocked && arbBlocked && safe,
+                        'Step 15: 10.100.0.0/24 requires a deployment choice; only "new 2610+, no AKS" allows it',
+                        'pending / pre-2610 blocked / allowed / aks / disconnected / arb / safe all true',
+                        JSON.stringify({ pending, preBlocked, allowed, aksBlocked, disconnectedBlocked, arbBlocked, safe }));
+                } finally {
+                    Object.assign(state, previousState);
+                    saveStateToLocalStorage = previousSave;
+                    updateUI = previousUi;
+                    host.remove();
+                }
+            })(),
+            (() => {
+                const previousState = JSON.parse(JSON.stringify(state));
+                const previousUi = updateUI;
+                const errDiv = document.createElement('div');
+                errDiv.id = 'dns-error';
+                errDiv.classList.add('hidden');
+                const succDiv = document.createElement('div');
+                succDiv.id = 'dns-success';
+                succDiv.classList.add('hidden');
+                document.body.appendChild(errDiv);
+                document.body.appendChild(succDiv);
+                try {
+                    updateUI = () => {};
+                    Object.assign(state, getInitialWizardState(), { scenario: 'connected', dnsServers: ['10.100.0.2'] });
+                    validateAllDnsServers();
+                    const blocked = !errDiv.classList.contains('hidden') && errDiv.textContent.includes('Step 15');
+                    state.arbReservedRangeMode = 'pre_2610_or_aks';
+                    validateAllDnsServers();
+                    const preBlocked = !errDiv.classList.contains('hidden') && errDiv.textContent.includes('before Azure Local 2610');
+                    state.arbReservedRangeMode = 'new_2610_no_aks';
+                    validateAllDnsServers();
+                    const allowed = errDiv.classList.contains('hidden') && succDiv.textContent.includes('Step 15 selection');
+                    state.dnsServers = ['10.96.0.10'];
+                    validateAllDnsServers();
+                    const arbBlocked = errDiv.textContent.includes('Arc Resource Bridge reserves');
+                    return assert(blocked && preBlocked && allowed && arbBlocked,
+                        'DNS in 10.96.0.0/12 follows the Step 15 deployment choice; 10.96.0.0/24 stays blocked',
+                        'blocked / pre-2610 blocked / allowed / arb blocked', JSON.stringify({ blocked, preBlocked, allowed, arbBlocked }));
+                } finally {
+                    Object.assign(state, previousState);
+                    updateUI = previousUi;
+                    errDiv.remove();
+                    succDiv.remove();
+                }
+            })(),
+            (() => {
+                const prepared = prepareDesignerImport({ state: { scenario: 'connected', arbReservedRangeMode: 'new_2610_no_aks' } });
+                const invalid = prepareDesignerImport({ state: { scenario: 'connected', arbReservedRangeMode: 'yes' } });
+                const fresh = getInitialWizardState();
+                return assert(prepared.ok && prepared.state.arbReservedRangeMode === 'new_2610_no_aks'
+                    && invalid.ok && invalid.state.arbReservedRangeMode === null
+                    && fresh.arbReservedRangeMode === null,
+                'Deployment choice round-trips through import, unknown values reset, and Start Over clears it',
+                'new_2610_no_aks / null / null',
+                JSON.stringify({ imported: prepared.state && prepared.state.arbReservedRangeMode,
+                    invalid: invalid.state && invalid.state.arbReservedRangeMode, fresh: fresh.arbReservedRangeMode }));
+            })()
+        ]);
+
+        testSuite('Proxy server IP (Step 15)', 'script.js', [
+            (() => {
+                const base = {
+                    scenario: 'connected', outbound: 'public', proxy: 'proxy', arbReservedRangeMode: null,
+                    infra: { start: '192.0.2.10', end: '192.0.2.20' },
+                    nodeSettings: [{ name: 'node1', ipCidr: '192.0.2.2/24' }]
+                };
+                const err = extra => getProxyServerIpError(Object.assign({}, base, extra));
+                const cases = [
+                    ['not required when proxy is disabled', err({ proxy: 'no_proxy', proxyServerIp: '' }), ''],
+                    ['required when proxy is enabled', err({ proxyServerIp: '' }), 'Enter the Proxy server IP address'],
+                    ['URL and port rejected', err({ proxyServerIp: 'http://192.0.2.50:3128' }), 'IPv4 address only'],
+                    ['ARB 10.96.0.0/24 always blocked', err({ proxyServerIp: '10.96.0.25', arbReservedRangeMode: 'new_2610_no_aks' }), 'every Azure Local version'],
+                    ['10.96.0.0/12 waits for the deployment choice', err({ proxyServerIp: '10.100.0.50' }), 'Select the Azure Local deployment above'],
+                    ['10.96.0.0/12 blocked before 2610 or with AKS', err({ proxyServerIp: '10.100.0.50', arbReservedRangeMode: 'pre_2610_or_aks' }), 'before Azure Local 2610'],
+                    ['10.96.0.0/12 allowed for new 2610+ without AKS', err({ proxyServerIp: '10.100.0.50', arbReservedRangeMode: 'new_2610_no_aks' }), ''],
+                    ['AKS Sizer workloads keep 10.96.0.0/12 blocked', err({ proxyServerIp: '10.100.0.50', arbReservedRangeMode: 'new_2610_no_aks', sizerWorkloads: [{ type: 'aks' }] }), 'AKS-based workloads'],
+                    ['inside the Infrastructure IP Pool', err({ proxyServerIp: '192.0.2.15' }), 'Infrastructure IP Pool'],
+                    ['same as a node IP', err({ proxyServerIp: '192.0.2.2' }), "node1's IP address"],
+                    ['valid enterprise proxy', err({ proxyServerIp: '192.0.2.250' }), ''],
+                    ['Private Path names the Azure Firewall private IP', err({ outbound: 'private', proxyServerIp: '' }), 'Azure Firewall private IP']
+                ];
+                const failing = cases.filter(([, actual, expected]) => expected === '' ? actual !== '' : !actual.includes(expected))
+                    .map(([label, actual]) => label + ' => ' + actual);
+                return assert(failing.length === 0, 'Proxy server IP validation covers format, reserved ranges, deployment choice and conflicts', [], failing);
+            })(),
+            (() => {
+                const previousState = JSON.parse(JSON.stringify(state));
+                try {
+                    Object.assign(state, getInitialWizardState(), { scenario: 'connected', proxy: 'proxy', proxyServerIp: null });
+                    const missingWithout = getReportReadiness().missing.includes('Proxy Server IP');
+                    state.proxyServerIp = '192.0.2.250';
+                    const missingWith = getReportReadiness().missing.includes('Proxy Server IP');
+                    state.proxy = 'no_proxy';
+                    state.proxyServerIp = null;
+                    const missingNoProxy = getReportReadiness().missing.includes('Proxy Server IP');
+                    return assert(missingWithout && !missingWith && !missingNoProxy,
+                        'Report and ARM readiness require a valid proxy IP only when proxy is enabled',
+                        'missing / present / not required', JSON.stringify({ missingWithout, missingWith, missingNoProxy }));
+                } finally {
+                    Object.assign(state, previousState);
+                }
+            })(),
+            (() => {
+                const previousState = JSON.parse(JSON.stringify(state));
+                const host = document.createElement('div');
+                host.innerHTML = '<div id="infra-aks-range-note" class="hidden"><span id="infra-aks-range-cidr"></span>'
+                    + '<button type="button" data-arb-range-mode="new_2610_no_aks" aria-pressed="false"></button>'
+                    + '<button type="button" data-arb-range-mode="pre_2610_or_aks" aria-pressed="false"></button>'
+                    + '<p id="arb-range-mode-prompt"></p></div>';
+                document.body.appendChild(host);
+                const note = host.querySelector('#infra-aks-range-note');
+                const label = host.querySelector('#infra-aks-range-cidr');
+                try {
+                    Object.assign(state, getInitialWizardState(), {
+                        scenario: 'connected', outbound: 'private', proxy: 'proxy', proxyServerIp: '10.100.0.50',
+                        infraCidr: '192.0.2.0/24', dnsServers: ['192.0.2.53']
+                    });
+                    renderInfraReservedRangeNote();
+                    const proxyOnly = !note.classList.contains('hidden') && label.textContent === '10.100.0.50 (Azure Firewall private IP) is';
+                    state.proxy = 'no_proxy';
+                    state.dnsServers = ['10.100.0.53'];
+                    renderInfraReservedRangeNote();
+                    const dnsOnly = !note.classList.contains('hidden') && label.textContent === '10.100.0.53 (DNS server) is';
+                    state.proxy = 'proxy';
+                    state.outbound = 'public';
+                    state.infraCidr = '10.100.0.0/24';
+                    renderInfraReservedRangeNote();
+                    const all = label.textContent === '10.100.0.0/24 (infrastructure network), 10.100.0.50 (proxy server) and 10.100.0.53 (DNS server) are';
+                    state.dnsServers = ['192.0.2.53'];
+                    state.proxyServerIp = '192.0.2.50';
+                    state.infraCidr = '192.0.2.0/24';
+                    renderInfraReservedRangeNote();
+                    const none = note.classList.contains('hidden');
+                    return assert(proxyOnly && dnsOnly && all && none,
+                        'Step 15 deployment choice appears when the infrastructure network, proxy IP or DNS servers are in 10.96.0.0/12',
+                        'proxy only / DNS only / all / none', JSON.stringify({ proxyOnly, dnsOnly, all, none, label: label.textContent }));
+                } finally {
+                    Object.assign(state, previousState);
+                    host.remove();
+                }
             })()
         ]);
 
@@ -2733,6 +2967,61 @@
                 else localStorage.setItem('azloc_report_payload', savedReportPayload);
             }
             testSuite('Report active SAN subnet rows', 'report/report.js', subnetResults);
+
+            const reservedReportResults = [];
+            const savedReservedPayload = localStorage.getItem('azloc_report_payload');
+            try {
+                for (const [label, extra, expected] of [
+                    ['new 2610+, no AKS', { arbReservedRangeMode: 'new_2610_no_aks' }, 'Step 15 selection: new Azure Local 2610+ deployment without AKS'],
+                    ['no deployment choice', {}, 'without selecting "New deployment on Azure Local 2610 or later" on Step 15'],
+                    ['pre-2610 or AKS choice', { arbReservedRangeMode: 'pre_2610_or_aks' }, 'without selecting "New deployment on Azure Local 2610 or later" on Step 15'],
+                    ['AKS-based Sizer workloads', { arbReservedRangeMode: 'new_2610_no_aks', sizerWorkloads: [{ type: 'aks', name: 'Demo AKS' }] },
+                        'This design includes AKS-based workloads from the Sizer'],
+                    ['disconnected', { scenario: 'disconnected', arbReservedRangeMode: 'new_2610_no_aks' },
+                        'which disconnected deployments still reserve']
+                ]) {
+                    localStorage.setItem('azloc_report_payload', JSON.stringify({
+                        generatedAt: '2026-12-05T00:00:00.000Z',
+                        state: Object.assign({
+                            scenario: 'connected', architecture: 'hyperconverged', nodes: '2', ip: 'static',
+                            infraCidr: '10.100.0.0/24', infra: { start: '10.100.0.10', end: '10.100.0.20' },
+                            infraGateway: '10.100.0.1', dnsServers: ['10.100.0.2'],
+                            outbound: 'public', proxy: 'proxy', proxyServerIp: '10.100.0.50'
+                        }, extra)
+                    }));
+                    const frame = document.createElement('iframe');
+                    const loaded = new Promise((resolve, reject) => {
+                        const timeout = setTimeout(() => reject(new Error('Report reserved-range fixture timed out')), 10000);
+                        frame.onload = () => { clearTimeout(timeout); resolve(); };
+                    });
+                    frame.src = '../report/report.html';
+                    document.body.appendChild(frame);
+                    try {
+                        await loaded;
+                        const text = frame.contentDocument.getElementById('report-validations').textContent;
+                        const rangeRows = Array.from(frame.contentDocument.querySelectorAll('#report-validations div'))
+                            .filter(el => ['Infra CIDR', 'DNS servers', 'Proxy server IP'].some(subject =>
+                                el.textContent === subject + ': outside the AKS service range (10.96.0.0/12)'))
+                            .map(el => el.parentElement.textContent);
+                        reservedReportResults.push(assert(
+                            text.includes('Infra CIDR: outside the AKS service range (10.96.0.0/12)')
+                                && text.includes('DNS servers: outside the AKS service range (10.96.0.0/12)')
+                                && text.includes('Proxy server IP: outside the AKS service range (10.96.0.0/12)')
+                                && text.includes('Proxy server IP provided')
+                                && rangeRows.length === 3 && rangeRows.every(row => row.includes(expected))
+                                && (!['AKS-based Sizer workloads', 'disconnected'].includes(label)
+                                    || rangeRows.every(row => !row.includes('select that option') && row.includes('Use a range outside 10.96.0.0/12')))
+                                && text.includes('Infra CIDR: outside Arc Resource Bridge reserved ranges (10.96.0.0/24, 10.244.0.0/16)'),
+                            'Report flags 10.100.0.0/24 as an AKS service-range warning (' + label + ')', expected, text.includes(expected)));
+                    } finally {
+                        frame.remove();
+                    }
+                }
+            } finally {
+                if (savedReservedPayload === null) localStorage.removeItem('azloc_report_payload');
+                else localStorage.setItem('azloc_report_payload', savedReservedPayload);
+            }
+            testSuite('Report reserved Kubernetes range checks', 'report/report.js', reservedReportResults);
             
             // Test Report page
             const reportValidation = await validateHtmlPage('../report/report.html', 'Report Page', [
@@ -2846,6 +3135,70 @@
                 'All machine counts use native buttons with selected-state semantics', 17, chips.length));
             }
             testSuite('Designer Machine Count Accessibility', 'index.html', machineResults);
+
+            const cautionContrastResults = [];
+            const savedThemePreference = localStorage.getItem('odin-theme');
+            const cautionFrame = document.createElement('iframe');
+            const cautionLoaded = new Promise((resolve, reject) => {
+                const timeout = setTimeout(() => reject(new Error('Reserved-range note contrast fixture timed out')), 15000);
+                cautionFrame.onload = () => { clearTimeout(timeout); resolve(); };
+            });
+            cautionFrame.src = '../index.html';
+            document.body.appendChild(cautionFrame);
+            try {
+                await cautionLoaded;
+                const doc = cautionFrame.contentDocument;
+                const win = cautionFrame.contentWindow;
+                const note = doc.getElementById('infra-aks-range-note');
+                note.classList.remove('hidden');
+                note.classList.add('visible');
+                const rgb = color => color.match(/[\d.]+/g).map(Number);
+                const luminance = ([r, g, b]) => [r, g, b].map(v => {
+                    const c = v / 255;
+                    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+                }).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+                const contrast = (a, b) => {
+                    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+                    return (hi + 0.05) / (lo + 0.05);
+                };
+                const blend = (color, under) => {
+                    const c = rgb(color);
+                    const alpha = c.length > 3 ? c[3] : 1;
+                    return [0, 1, 2].map(i => c[i] * alpha + under[i] * (1 - alpha));
+                };
+                const measure = () => {
+                    let base = null;
+                    for (let el = note.parentElement; el && !base; el = el.parentElement) {
+                        const c = rgb(win.getComputedStyle(el).backgroundColor);
+                        if (c.length === 3 || c[3] === 1) base = c.slice(0, 3);
+                    }
+                    base = base || rgb(win.getComputedStyle(doc.body).backgroundColor).slice(0, 3);
+                    const bg = blend(win.getComputedStyle(note).backgroundColor, base);
+                    const card = note.querySelector('.arb-range-mode-options .option-card');
+                    const cardBg = blend(win.getComputedStyle(card).backgroundColor, bg);
+                    const text = ['strong', 'p', 'legend', '#arb-range-mode-prompt', 'a'].map(sel => ({
+                        sel, ratio: contrast(rgb(win.getComputedStyle(note.querySelector(sel)).color).slice(0, 3), bg)
+                    })).concat(['.option-card-title', '.option-card-description'].map(sel => ({
+                        sel, ratio: contrast(rgb(win.getComputedStyle(card.querySelector(sel)).color).slice(0, 3), cardBg)
+                    })));
+                    const border = contrast(blend(win.getComputedStyle(card).borderTopColor, bg), bg);
+                    return { text, border };
+                };
+                for (const pass of ['initial theme', 'toggled theme']) {
+                    if (pass === 'toggled theme') doc.getElementById('theme-toggle').click();
+                    const { text, border } = measure();
+                    const failing = text.filter(r => r.ratio < 4.5).map(r => r.sel + '=' + r.ratio.toFixed(2));
+                    cautionContrastResults.push(assert(failing.length === 0,
+                        'Reserved-range note and choice text meet WCAG AA 4.5:1 (' + pass + ')', [], failing));
+                    cautionContrastResults.push(assert(border >= 3,
+                        'Deployment choice cards have a visible 3:1 boundary against the note (' + pass + ')', '>= 3', border.toFixed(2)));
+                }
+            } finally {
+                cautionFrame.remove();
+                if (savedThemePreference === null) localStorage.removeItem('odin-theme');
+                else localStorage.setItem('odin-theme', savedThemePreference);
+            }
+            testSuite('Designer reserved-range note contrast', 'index.html, css/style.css', cautionContrastResults);
 
             const managementResults = [];
             const templatePageResults = [];
@@ -4005,6 +4358,7 @@
                     'outbound',
                     'arc',
                     'proxy',
+                    'proxyServerIp',
                     // IP configuration
                     'ip',
                     'infra',
@@ -4014,6 +4368,7 @@
                     'infraGatewayManual',
                     'infraPoolManual',
                     'infraPoolEndAuto',
+                    'arbReservedRangeMode',
                     'nodeSettings',
                     'infraVlan',
                     'infraVlanId',
@@ -4116,8 +4471,8 @@
                     'rackAwareTorsPerRoom', 'rackAwareTorArchitecture', 'intent', 'customIntentConfirmed',
                     'intentOverrides', 'customIntents', 'adapterMapping', 'adapterMappingConfirmed',
                     'adapterMappingSelection', 'overridesConfirmed', 'fqdnConfirmed',
-                    'outbound', 'arc', 'proxy',
-                    'ip', 'infra', 'infraCidr', 'infraCidrAuto', 'infraGateway', 'infraGatewayManual', 'infraPoolManual', 'infraPoolEndAuto',
+                    'outbound', 'arc', 'proxy', 'proxyServerIp',
+                    'ip', 'infra', 'infraCidr', 'infraCidrAuto', 'infraGateway', 'infraGatewayManual', 'infraPoolManual', 'infraPoolEndAuto', 'arbReservedRangeMode',
                     'nodeSettings', 'infraVlan', 'infraVlanId', 'storageAutoIp', 'customStorageSubnets',
                     'customStorageSubnetsConfirmed', 'activeDirectory', 'adDomain', 'adOuPath',
                     'adfsServerName', 'dnsServers', 'localDnsZone', 'dnsServiceExisting',
@@ -5540,7 +5895,123 @@
             })()
         ]);
 
+        testSuite('Infrastructure auto-fill from node IPs', 'script.js', [
+            ...[
+                ['stale template gateway and pool', '198.51.100.1', '198.51.100.10', '198.51.100.20', 'replaced', 'replaced'],
+                ['gateway typed with a prefix length', '192.0.2.1/24', '192.0.2.20', '192.0.2.25', 'replaced', 'kept'],
+                ['manual gateway and pool inside the network', '192.0.2.254', '192.0.2.20', '192.0.2.25', 'kept', 'kept'],
+                ['replacement gateway remains node-safe when .1 is a node IP', '198.51.100.1', '198.51.100.10', '198.51.100.20', 'replaced', 'replaced', [{ name: 'node1', ipCidr: '192.0.2.1/24' }, { name: 'node2', ipCidr: '192.0.2.2/24' }]]
+            ].map(([label, gateway, poolStart, poolEnd, gatewayExpected, poolExpected, nodeSettings]) => {
+                const previousState = JSON.parse(JSON.stringify(state));
+                const previousSave = saveStateToLocalStorage;
+                const previousUi = updateUI;
+                const previousNotify = typeof showNotification === 'function' ? showNotification : null;
+                const host = document.createElement('div');
+                host.innerHTML = '<input id="infra-cidr" value="192.0.2.0/24"><input id="infra-ip-start"><input id="infra-ip-end">'
+                    + '<input id="infra-default-gateway"><div id="infra-ip-error" class="hidden"></div><div id="infra-ip-success" class="hidden"></div>'
+                    + '<div id="infra-gateway-error" class="hidden"></div><div id="infra-gateway-success" class="hidden"></div>';
+                document.body.appendChild(host);
+                let toast = '';
+                try {
+                    saveStateToLocalStorage = () => {};
+                    updateUI = () => {};
+                    showNotification = (message) => { toast = message; };
+                    Object.assign(state, getInitialWizardState(), {
+                        scenario: 'connected', ip: 'static', nodes: '2', infraCidrAuto: false,
+                        infraGatewayManual: true, infraPoolManual: true,
+                        nodeSettings: nodeSettings || [{ name: 'node1', ipCidr: '192.0.2.2/24' }, { name: 'node2', ipCidr: '192.0.2.3/24' }]
+                    });
+                    host.querySelector('#infra-default-gateway').value = gateway;
+                    host.querySelector('#infra-ip-start').value = poolStart;
+                    host.querySelector('#infra-ip-end').value = poolEnd;
+                    autoFillInfraNetworkFromNodes();
+                    const derived = deriveInfraNetworkFromNodeIps();
+                    const gw = host.querySelector('#infra-default-gateway').value;
+                    const pool = host.querySelector('#infra-ip-start').value + '-' + host.querySelector('#infra-ip-end').value;
+                    const gatewayOk = gatewayExpected === 'replaced'
+                        ? gw === derived.gateway && state.infraGatewayManual === false && state.infraGateway === derived.gateway
+                            && toast.includes('replaced ' + gateway)
+                        : gw === gateway && state.infraGatewayManual === true && state.infraGateway === gateway
+                            && toast.includes('gateway (kept your manual value)');
+                    const poolOk = poolExpected === 'replaced'
+                        ? pool === derived.poolStart + '-' + derived.poolEnd && state.infraPoolManual === false && toast.includes('IP Pool (replaced')
+                        : pool === poolStart + '-' + poolEnd && state.infraPoolManual === true && toast.includes('IP Pool (kept your manual values)');
+                    return assert(gatewayOk && poolOk && !!state.infra,
+                        'Auto-fill gateway ' + gatewayExpected + ', pool ' + poolExpected + ': ' + label,
+                        gatewayExpected + ' / ' + poolExpected,
+                        JSON.stringify({ gw, pool, gatewayState: state.infraGateway, manual: state.infraGatewayManual, toast }));
+                } finally {
+                    Object.assign(state, previousState);
+                    saveStateToLocalStorage = previousSave;
+                    updateUI = previousUi;
+                    if (previousNotify) showNotification = previousNotify;
+                    host.remove();
+                }
+            }),
+            (() => {
+                const previousState = JSON.parse(JSON.stringify(state));
+                const previousSave = saveStateToLocalStorage;
+                const previousUi = updateUI;
+                const host = document.createElement('div');
+                host.innerHTML = '<input id="infra-cidr" value="192.0.2.0/24"><input id="infra-ip-start" value="192.0.2.10">'
+                    + '<input id="infra-ip-end" value="192.0.2.20"><input id="infra-default-gateway" value="192.0.2.1/24">'
+                    + '<div id="infra-ip-error" class="hidden"></div><div id="infra-ip-success" class="hidden"></div>'
+                    + '<div id="infra-gateway-error" class="hidden"></div><div id="infra-gateway-success" class="hidden"></div>';
+                document.body.appendChild(host);
+                try {
+                    saveStateToLocalStorage = () => {};
+                    updateUI = () => {};
+                    Object.assign(state, getInitialWizardState(), { scenario: 'connected', ip: 'static', infraGatewayManual: true });
+                    updateInfraNetwork();
+                    const message = host.querySelector('#infra-gateway-error').textContent;
+                    return assert(state.infraGateway === null && message.includes('without a prefix length, for example 192.0.2.1'),
+                        'Gateway typed with /24 explains how to fix it', 'without a prefix length, for example 192.0.2.1', message);
+                } finally {
+                    Object.assign(state, previousState);
+                    saveStateToLocalStorage = previousSave;
+                    updateUI = previousUi;
+                    host.remove();
+                }
+            })()
+        ]);
+
         testSuite('Designer infrastructure reset and output readiness', 'script.js', [
+            (() => {
+                const previousState = JSON.parse(JSON.stringify(state));
+                try {
+                    const base = {
+                        scenario: 'connected', infraCidr: '10.100.0.0/24',
+                        infra: { start: '10.100.0.10', end: '10.100.0.20' }, infraGateway: '10.100.0.1'
+                    };
+                    const cases = [
+                        [{}, false], [{ arbReservedRangeMode: 'unknown' }, false],
+                        [{ arbReservedRangeMode: 'pre_2610_or_aks' }, false],
+                        [{ arbReservedRangeMode: 'new_2610_no_aks' }, true],
+                        [{ arbReservedRangeMode: 'new_2610_no_aks', sizerWorkloads: [{ type: 'aks' }] }, false],
+                        [{ arbReservedRangeMode: 'new_2610_no_aks', scenario: 'disconnected' }, false],
+                        [{ arbReservedRangeMode: 'new_2610_no_aks', infraCidr: '10.96.0.0/24' }, false],
+                        [{ infraCidr: '192.0.2.0/24' }, false],
+                        [{ arbReservedRangeMode: 'new_2610_no_aks', infraCidr: '192.0.2.0/24' }, true],
+                        [{ arbReservedRangeMode: 'new_2610_no_aks', infraCidr: '192.0.2.0/24',
+                            infra: { start: '10.244.0.10', end: '10.244.0.20' } }, false],
+                        [{ infraCidr: '192.0.2.0/24', infra: { start: '192.0.2.10', end: '192.0.2.20' } }, true]
+                    ];
+                    const failures = cases.filter(([changes, expected]) => {
+                        const prepared = prepareDesignerImport({ state: Object.assign({}, base, changes) });
+                        Object.assign(state, prepared.state);
+                        const before = JSON.stringify({ cidr: state.infraCidr, infra: state.infra, gateway: state.infraGateway });
+                        const eligible = isInfraReservedRangeEligible();
+                        const reportBlocked = getReportReadiness().missing.includes('Infrastructure IP Pool (Start/End)');
+                        const armBlocked = getArmReadiness().missing.includes('Infrastructure IP Pool (Start/End)');
+                        const progressBlocked = !computeWizardProgress().checks.find(check => check.label === 'Infrastructure IP Pool').done;
+                        return eligible !== expected || reportBlocked === expected || armBlocked === expected || progressBlocked === expected
+                            || before !== JSON.stringify({ cidr: state.infraCidr, infra: state.infra, gateway: state.infraGateway });
+                    });
+                    return assert(failures.length === 0, 'Imported infrastructure reserved ranges gate readiness without losing values', [], JSON.stringify(failures));
+                } finally {
+                    Object.assign(state, previousState);
+                }
+            })(),
             ...[
                 ['scenario', 'disconnected'],
                 ['region', 'azure_commercial'],
@@ -5557,7 +6028,7 @@
                     Object.assign(state, getInitialWizardState(), {
                         scenario: 'connected', ip: 'static',
                         infraCidr: '192.0.2.0/24', infra: { start: '192.0.2.10', end: '192.0.2.20' },
-                        infraGateway: '192.0.2.1'
+                        infraGateway: '192.0.2.1', arbReservedRangeMode: 'new_2610_no_aks'
                     });
                     host.querySelectorAll('input').forEach(input => { input.value = '192.0.2.10'; });
                     host.querySelector('#infra-ip-end').dataset.autoMinimumEnd = '192.0.2.20';
@@ -5567,6 +6038,7 @@
                         && Array.from(host.querySelectorAll('div')).every(message => message.classList.contains('hidden'));
                     const missing = getArmReadiness().missing;
                     return assert(cleared && state.infra === null && state.infraGateway === null
+                        && state.arbReservedRangeMode === null
                         && missing.includes('Infrastructure IP Pool (Start/End)'),
                     category + ' reset clears stale infrastructure inputs and valid messages and blocks outputs',
                     'cleared inputs and validated state / missing pool', JSON.stringify({ cleared, missing }));
@@ -12405,10 +12877,10 @@
                 // Step 07: Intent
                 'intent', 'customIntentConfirmed',
                 // Step 08: Connectivity
-                'outbound', 'arc', 'proxy',
+                'outbound', 'arc', 'proxy', 'proxyServerIp',
                 // Step 09: IP & Infrastructure
                 'ip', 'infra', 'infraCidr', 'infraCidrAuto',
-                'infraGateway', 'infraGatewayManual', 'infraPoolManual', 'infraPoolEndAuto', 'nodeSettings',
+                'infraGateway', 'infraGatewayManual', 'infraPoolManual', 'infraPoolEndAuto', 'arbReservedRangeMode', 'nodeSettings',
                 'infraVlan', 'infraVlanId',
                 'storageAutoIp', 'customStorageSubnets', 'customStorageSubnetsConfirmed',
                 // Step 10: Identity
@@ -12921,6 +13393,7 @@
             state.outbound = 'public';
             state.arc = 'arc_gateway';
             state.proxy = 'proxy';
+            state.proxyServerIp = '192.168.1.250';
             state.ip = 'static';
             state.infraCidr = '192.168.1.0/24';
             state.infra = { start: '192.168.1.66', end: '192.168.1.71' };

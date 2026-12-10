@@ -379,6 +379,54 @@ function isNetworkOrBroadcastAddress(ip, prefix) {
     return null;
 }
 
+// Kubernetes ranges that infrastructure IPs must avoid. Arc Resource Bridge 1.8.0
+// (new Azure Local 2610+ deployments) reserves 10.96.0.0/24 for services; clusters
+// created before 2610 and AKS on Azure Local reserve 10.96.0.0/12, and AKS does not
+// support a custom service CIDR. Both reserve 10.244.0.0/16 for pods.
+const ARB_RESERVED_RANGES = [
+    { name: '10.96.0.0/24', min: 0x0A600000, max: 0x0A6000FF },
+    { name: '10.244.0.0/16', min: 0x0AF40000, max: 0x0AF4FFFF }
+];
+const AKS_SERVICE_RANGE = { name: '10.96.0.0/12', min: 0x0A600000, max: 0x0A6FFFFF };
+const AKS_HOSTED_SIZER_WORKLOAD_TYPES = ['aks', 'foundry', 'edgerag', 'videoindexer'];
+const RESERVED_IP_RANGES_DOC_URL = 'https://learn.microsoft.com/en-us/azure/azure-local/plan/cloud-deployment-network-considerations#reserved-ip-ranges-to-avoid';
+
+/**
+ * Classify an inclusive IPv4 span against the reserved Kubernetes ranges.
+ * @param {number} startL - First address as an unsigned long
+ * @param {number} endL - Last address as an unsigned long
+ * @returns {{tier: 'arb'|'aks', range: string}|null} 'arb' is reserved in every
+ *   Azure Local version; 'aks' is only the remainder of 10.96.0.0/12
+ */
+function getReservedRangeOverlap(startL, endL) {
+    for (const r of ARB_RESERVED_RANGES) {
+        if (startL <= r.max && endL >= r.min) return { tier: 'arb', range: r.name };
+    }
+    if (startL <= AKS_SERVICE_RANGE.max && endL >= AKS_SERVICE_RANGE.min) {
+        return { tier: 'aks', range: AKS_SERVICE_RANGE.name };
+    }
+    return null;
+}
+
+/**
+ * Explain why a design can't use the 10.96.0.0/12 remainder.
+ * @param {object} s - Designer state
+ * @returns {'disconnected'|'aks_workloads'|null}
+ */
+function getAksServiceRangeAckBlocker(s) {
+    if (!s) return null;
+    if (s.scenario === 'disconnected') return 'disconnected';
+    if (Array.isArray(s.sizerWorkloads)
+        && s.sizerWorkloads.some(w => w && AKS_HOSTED_SIZER_WORKLOAD_TYPES.includes(w.type))) {
+        return 'aks_workloads';
+    }
+    return null;
+}
+
+function isAksServiceRangeAcknowledged(s) {
+    return Boolean(s && s.arbReservedRangeMode === 'new_2610_no_aks' && !getAksServiceRangeAckBlocker(s));
+}
+
 /**
  * Check if a bare IPv4 address has a last octet of 0 or 255.
  * This is a simplified check for addresses without a known subnet prefix —

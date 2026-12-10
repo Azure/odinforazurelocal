@@ -1737,7 +1737,10 @@
         md.push('');
         md.push('**Arc Gateway:** ' + (s.arc === 'arc_gateway' ? 'Enabled (Recommended)' : (s.arc === 'no_arc' ? 'Disabled' : '-')));
         md.push('');
-        md.push('**Proxy:** ' + (s.proxy === 'no_proxy' ? 'Disabled' : (s.proxy ? 'Enabled' : '-')));
+        md.push('**Proxy:** ' + (s.proxy === 'no_proxy' ? 'Disabled' : (s.proxy ? 'Enabled' : '-'))
+            + (s.proxy === 'proxy' && s.proxyServerIp
+                ? ' (' + (s.outbound === 'private' ? 'Azure Firewall private IP' : 'proxy server IP') + ' `' + escapeMd(s.proxyServerIp) + '`)'
+                : ''));
         md.push('');
         md.push('**Private Endpoints:** ' + (s.privateEndpoints === 'pe_enabled' ? 'Enabled (' + (s.privateEndpointsList ? s.privateEndpointsList.length : 0) + ' services)' : (s.privateEndpoints === 'pe_disabled' ? 'Disabled' : '-')));
         md.push('');
@@ -7438,7 +7441,7 @@
 
         // Wizard UI links
         const REF_AZLOC_MULTIRACK = 'https://learn.microsoft.com/en-us/azure/azure-local/multi-rack/multi-rack-overview?view=azloc-2511';
-        const REF_ARB_IP_RANGES = 'https://learn.microsoft.com/en-us/azure/azure-arc/resource-bridge/network-requirements#designated-ip-ranges-for-arc-resource-bridge';
+        const REF_AZLOC_RESERVED_RANGES = RESERVED_IP_RANGES_DOC_URL;
         const REF_AZLOC_VLAN = 'https://learn.microsoft.com/en-us/azure/azure-local/plan/cloud-deployment-network-considerations?view=azloc-2511#management-vlan-id';
         const REF_AZLOC_NET_CONSIDERATIONS = 'https://learn.microsoft.com/en-us/azure/azure-local/plan/cloud-deployment-network-considerations?view=azloc-2511';
 
@@ -7481,6 +7484,39 @@
             // 192.168.0.0/16
             if (l >= ipToLong('192.168.0.0') && l <= ipToLong('192.168.255.255')) return true;
             return false;
+        }
+
+        function getReservedRangeFlags(startL, endL) {
+            const overlap = getReservedRangeOverlap(startL, endL);
+            return {
+                arb: Boolean(overlap && overlap.tier === 'arb'),
+                aks: startL <= AKS_SERVICE_RANGE.max && endL >= AKS_SERVICE_RANGE.min
+            };
+        }
+
+        function addReservedRangeChecks(area, subject, flags) {
+            add(
+                area,
+                subject + ': outside Arc Resource Bridge reserved ranges (10.96.0.0/24, 10.244.0.0/16)',
+                !flags.arb,
+                'Arc Resource Bridge reserves these Kubernetes ranges in every Azure Local version. Infrastructure IPs, DNS servers or a proxy inside them cause deployment or connectivity failures.',
+                [REF_AZLOC_RESERVED_RANGES]
+            );
+            let aksDetails;
+            if (!flags.aks) {
+                aksDetails = 'Keeps AKS on Azure Local available. AKS always reserves 10.96.0.0/12 and does not support a custom service range.';
+            } else if (flags.arb) {
+                aksDetails = 'Inside 10.96.0.0/12; see the Arc Resource Bridge reserved-range check.';
+            } else if (isAksServiceRangeAcknowledged(s)) {
+                aksDetails = 'Inside 10.96.0.0/12. Step 15 selection: new Azure Local 2610+ deployment without AKS (Arc Resource Bridge 1.8.0 reserves only 10.96.0.0/24). AKS on Azure Local is not supported on this cluster, and clusters created before 2610 still reserve 10.96.0.0/12.';
+            } else if (getAksServiceRangeAckBlocker(s) === 'disconnected') {
+                aksDetails = 'Inside 10.96.0.0/12, which disconnected deployments still reserve. Use a range outside 10.96.0.0/12.';
+            } else if (getAksServiceRangeAckBlocker(s) === 'aks_workloads') {
+                aksDetails = 'Inside 10.96.0.0/12. This design includes AKS-based workloads from the Sizer, and AKS on Azure Local always reserves 10.96.0.0/12. Use a range outside 10.96.0.0/12.';
+            } else {
+                aksDetails = 'Inside 10.96.0.0/12 without selecting "New deployment on Azure Local 2610 or later" on Step 15. Use a range outside 10.96.0.0/12, or select that option if this is a new 2610+ deployment that will not use AKS.';
+            }
+            add(area, subject + ': outside the AKS service range (10.96.0.0/12)', !flags.aks, aksDetails, [REF_AZLOC_RESERVED_RANGES]);
         }
 
         // Scenario
@@ -7644,6 +7680,18 @@
             add('Outbound', 'Private Path forces Azure Firewall Explicit Proxy', s.proxy === 'proxy', 'Private Path requires Azure Firewall Explicit Proxy over existing ExpressRoute or site-to-site VPN connectivity. TLS inspection and explicit-proxy certificates are not supported.', [REF_AZLOC_PRIVATE_PATH]);
         }
 
+        if (s.proxy === 'proxy') {
+            const proxyIp = String(s.proxyServerIp || '').trim();
+            const proxyLabel = s.outbound === 'private' ? 'Azure Firewall private IP' : 'Proxy server IP';
+            const proxyIpValid = ipv4Regex.test(proxyIp);
+            add('Outbound', proxyLabel + ' provided', proxyIpValid,
+                proxyIpValid ? ('Configured: ' + proxyIp) : 'Enter the proxy IPv4 address on Step 15 so it can be checked against the Arc Resource Bridge and AKS reserved ranges.',
+                [REF_AZLOC_RESERVED_RANGES]);
+            if (proxyIpValid) {
+                addReservedRangeChecks('Outbound', proxyLabel, getReservedRangeFlags(ipToLong(proxyIp), ipToLong(proxyIp)));
+            }
+        }
+
         // Azure Gov constraint
         if (s.region === 'azure_government') {
             add('Outbound', 'Azure Government disables Arc Gateway', s.arc !== 'arc_gateway', 'Wizard disables Arc Gateway for Azure Government cloud selection.', [REF_ARC_GATEWAY]);
@@ -7719,22 +7767,7 @@
                 );
 
                 // Reserved subnet overlap
-                const reservedRanges = [
-                    { name: '10.96.0.0/12', min: ipToLong('10.96.0.0'), max: ipToLong('10.111.255.255') },
-                    { name: '10.244.0.0/16', min: ipToLong('10.244.0.0'), max: ipToLong('10.244.255.255') }
-                ];
-                let overlapsReserved = false;
-                for (let i = 0; i < reservedRanges.length; i++) {
-                    const r = reservedRanges[i];
-                    if (startL <= r.max && endL >= r.min) overlapsReserved = true;
-                }
-                add(
-                    'Infrastructure',
-                    'Infra range does not overlap AKS reserved networks (10.96.0.0/12, 10.244.0.0/16)',
-                    !overlapsReserved,
-                    'These ranges are reserved to avoid collisions with Kubernetes networking used by Arc Resource Bridge and cluster infrastructure services.',
-                    [REF_ARB_IP_RANGES, REF_AZLOC_PREREQS]
-                );
+                addReservedRangeChecks('Infrastructure', 'Infra range', getReservedRangeFlags(startL, endL));
 
                 // If CIDR exists, range must be within CIDR and CIDR must not overlap reserved ranges
                 if (s.infraCidr) {
@@ -7749,18 +7782,7 @@
 
                         add('Infrastructure', 'Infra range is within Infra CIDR', (startL >= networkL && endL <= broadcastL), 'Wizard requires range to be within the provided CIDR.');
 
-                        let overlapsCidrReserved = false;
-                        for (let j = 0; j < reservedRanges.length; j++) {
-                            const rr = reservedRanges[j];
-                            if (networkL <= rr.max && broadcastL >= rr.min) overlapsCidrReserved = true;
-                        }
-                        add(
-                            'Infrastructure',
-                            'Infra CIDR does not overlap AKS reserved networks (10.96.0.0/12, 10.244.0.0/16)',
-                            !overlapsCidrReserved,
-                            'Avoiding overlap prevents routing conflicts between the Infrastructure network and Kubernetes/AKS network ranges used by Azure Local infrastructure.',
-                            [REF_ARB_IP_RANGES, REF_AZLOC_PREREQS]
-                        );
+                        addReservedRangeChecks('Infrastructure', 'Infra CIDR', getReservedRangeFlags(networkL, broadcastL));
 
                         // Node IP containment (mirrors wizard Step 14 validation)
                         if (Array.isArray(s.nodeSettings) && s.nodeSettings.length > 0) {
@@ -7806,19 +7828,14 @@
         add('DNS', 'All DNS servers are valid IPv4', dnsAllIpv4, 'Each DNS server must be a valid IPv4 address to ensure correct resolver configuration.', [REF_AZLOC_PREREQS]);
 
         if (dnsServers.length > 0 && dnsAllIpv4) {
-            const reservedDnsRanges = [
-                { name: '10.96.0.0/12', min: ipToLong('10.96.0.0'), max: ipToLong('10.111.255.255') },
-                { name: '10.244.0.0/16', min: ipToLong('10.244.0.0'), max: ipToLong('10.244.255.255') }
-            ];
-            let dnsOverlapsReserved = false;
+            const dnsReservedFlags = { arb: false, aks: false };
             for (let k = 0; k < dnsServers.length; k++) {
                 const dl = ipToLong(dnsServers[k]);
-                for (let m = 0; m < reservedDnsRanges.length; m++) {
-                    const rr2 = reservedDnsRanges[m];
-                    if (dl >= rr2.min && dl <= rr2.max) dnsOverlapsReserved = true;
-                }
+                const dnsFlags = getReservedRangeFlags(dl, dl);
+                dnsReservedFlags.arb = dnsReservedFlags.arb || dnsFlags.arb;
+                dnsReservedFlags.aks = dnsReservedFlags.aks || dnsFlags.aks;
             }
-            add('DNS', 'DNS servers do not overlap AKS reserved networks (10.96.0.0/12, 10.244.0.0/16)', !dnsOverlapsReserved, 'Ensures the DNS servers are not placed inside the reserved Kubernetes ranges used by Arc Resource Bridge and Azure Local infrastructure.', [REF_ARB_IP_RANGES, REF_AZLOC_PREREQS]);
+            addReservedRangeChecks('DNS', 'DNS servers', dnsReservedFlags);
 
             if (s.infra && s.infra.start && s.infra.end && ipv4Regex.test(s.infra.start) && ipv4Regex.test(s.infra.end)) {
                 const infraStartL = ipToLong(s.infra.start);
@@ -7879,6 +7896,7 @@
         function labelFor(url) {
             if (!url) return 'Microsoft Learn';
             if (url.indexOf('github.com/Azure/AzureLocal-Supportability') >= 0) return 'AzureLocal Supportability TSG';
+            if (url.indexOf('#reserved-ip-ranges-to-avoid') >= 0) return 'Azure Local reserved IP ranges';
             if (url.indexOf('/azure/azure-local/plan/cloud-deployment-network-considerations') >= 0) return 'Azure Local network considerations';
             if (url.indexOf('/azure/azure-local/concepts/system-requirements-23h2') >= 0) return 'Azure Local supported regions';
             if (url.indexOf('/azure/azure-local/') >= 0) return 'Azure Local guidance';
@@ -8389,6 +8407,9 @@
         if (s.proxy) {
             const proxyText = s.proxy === 'no_proxy' ? 'Disabled' : (s.outbound === 'private' ? 'Required (Azure Firewall Explicit Proxy)' : 'Enabled');
             connectivityRows += row('Proxy', proxyText);
+            if (s.proxy === 'proxy' && s.proxyServerIp) {
+                connectivityRows += row(s.outbound === 'private' ? 'Azure Firewall Private IP' : 'Proxy Server IP', s.proxyServerIp, true);
+            }
         }
         if (s.privateEndpoints) connectivityRows += row('Private Endpoints', s.privateEndpoints === 'pe_enabled' ? 'Enabled (' + (s.privateEndpointsList ? s.privateEndpointsList.length : 0) + ' services)' : 'Disabled');
         if (s.scenario === 'disconnected') {
@@ -8792,8 +8813,6 @@ function exportReportPDF() { // eslint-disable-line no-unused-vars
         const pageHeight = pdf.internal.pageSize.getHeight();
         const margin = 10;
         const usableWidth = pageWidth - margin * 2;
-        const scaledHeight = (canvas.height * usableWidth) / canvas.width;
-
         pdf.setFontSize(12);
         pdf.setTextColor(0, 120, 212);
         pdf.text('Azure Local Instance | Design Configuration Report', margin, 10);
@@ -8802,13 +8821,12 @@ function exportReportPDF() { // eslint-disable-line no-unused-vars
         pdf.text('Generated: ' + new Date().toLocaleString(), margin, 15);
 
         const startY = 20;
-        let remainingHeight = scaledHeight;
         let sourceY = 0;
 
-        while (remainingHeight > 0) {
-            const sliceHeight = Math.min(remainingHeight, pageHeight - (sourceY === 0 ? startY : margin) - margin);
-            const sliceRatio = sliceHeight / scaledHeight;
-            const sourceSliceH = canvas.height * sliceRatio;
+        while (sourceY < canvas.height) {
+            const availableHeight = pageHeight - (sourceY === 0 ? startY : margin) - margin;
+            const sourceSliceH = Math.min(canvas.height - sourceY, Math.floor(availableHeight * canvas.width / usableWidth));
+            const sliceHeight = sourceSliceH * usableWidth / canvas.width;
 
             const sliceCanvas = document.createElement('canvas');
             sliceCanvas.width = canvas.width;
@@ -8818,9 +8836,8 @@ function exportReportPDF() { // eslint-disable-line no-unused-vars
 
             pdf.addImage(sliceCanvas.toDataURL('image/png'), 'PNG', margin, sourceY === 0 ? startY : margin, usableWidth, sliceHeight);
 
-            remainingHeight -= sliceHeight;
             sourceY += sourceSliceH;
-            if (remainingHeight > 0) pdf.addPage();
+            if (sourceY < canvas.height) pdf.addPage();
         }
 
         const dateStr = new Date().toISOString().slice(0, 10);

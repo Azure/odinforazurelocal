@@ -85,6 +85,8 @@ function applyTheme() {
         // Disclaimer banner for light mode
         root.style.setProperty('--disclaimer-bg', 'rgba(255, 193, 7, 0.25)');
         root.style.setProperty('--disclaimer-border', 'rgba(255, 193, 7, 0.5)');
+        root.style.setProperty('--choice-card-bg', '#ffffff');
+        root.style.setProperty('--choice-card-border', 'rgba(0, 0, 0, 0.5)');
         if (themeButton) themeButton.textContent = '☀️';
         if (logo) {
             const logoBase = logo.src.indexOf('/images/') !== -1 ? logo.src.substring(0, logo.src.indexOf('/images/')) : '';
@@ -110,6 +112,8 @@ function applyTheme() {
         // Disclaimer banner for dark mode
         root.style.setProperty('--disclaimer-bg', 'rgba(255, 193, 7, 0.15)');
         root.style.setProperty('--disclaimer-border', 'rgba(255, 193, 7, 0.4)');
+        root.style.setProperty('--choice-card-bg', 'rgba(255, 255, 255, 0.14)');
+        root.style.setProperty('--choice-card-border', 'rgba(255, 255, 255, 0.45)');
         if (themeButton) themeButton.textContent = '🌙';
         if (logo) {
             const logoBase = logo.src.indexOf('/images/') !== -1 ? logo.src.substring(0, logo.src.indexOf('/images/')) : '';
