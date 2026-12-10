@@ -5965,6 +5965,42 @@
         ]);
 
         testSuite('Designer infrastructure reset and output readiness', 'script.js', [
+            (() => {
+                const previousState = JSON.parse(JSON.stringify(state));
+                try {
+                    const base = {
+                        scenario: 'connected', infraCidr: '10.100.0.0/24',
+                        infra: { start: '10.100.0.10', end: '10.100.0.20' }, infraGateway: '10.100.0.1'
+                    };
+                    const cases = [
+                        [{}, false], [{ arbReservedRangeMode: 'unknown' }, false],
+                        [{ arbReservedRangeMode: 'pre_2610_or_aks' }, false],
+                        [{ arbReservedRangeMode: 'new_2610_no_aks' }, true],
+                        [{ arbReservedRangeMode: 'new_2610_no_aks', sizerWorkloads: [{ type: 'aks' }] }, false],
+                        [{ arbReservedRangeMode: 'new_2610_no_aks', scenario: 'disconnected' }, false],
+                        [{ arbReservedRangeMode: 'new_2610_no_aks', infraCidr: '10.96.0.0/24' }, false],
+                        [{ infraCidr: '192.0.2.0/24' }, false],
+                        [{ arbReservedRangeMode: 'new_2610_no_aks', infraCidr: '192.0.2.0/24' }, true],
+                        [{ arbReservedRangeMode: 'new_2610_no_aks', infraCidr: '192.0.2.0/24',
+                            infra: { start: '10.244.0.10', end: '10.244.0.20' } }, false],
+                        [{ infraCidr: '192.0.2.0/24', infra: { start: '192.0.2.10', end: '192.0.2.20' } }, true]
+                    ];
+                    const failures = cases.filter(([changes, expected]) => {
+                        const prepared = prepareDesignerImport({ state: Object.assign({}, base, changes) });
+                        Object.assign(state, prepared.state);
+                        const before = JSON.stringify({ cidr: state.infraCidr, infra: state.infra, gateway: state.infraGateway });
+                        const eligible = isInfraReservedRangeEligible();
+                        const reportBlocked = getReportReadiness().missing.includes('Infrastructure IP Pool (Start/End)');
+                        const armBlocked = getArmReadiness().missing.includes('Infrastructure IP Pool (Start/End)');
+                        const progressBlocked = !computeWizardProgress().checks.find(check => check.label === 'Infrastructure IP Pool').done;
+                        return eligible !== expected || reportBlocked === expected || armBlocked === expected || progressBlocked === expected
+                            || before !== JSON.stringify({ cidr: state.infraCidr, infra: state.infra, gateway: state.infraGateway });
+                    });
+                    return assert(failures.length === 0, 'Imported infrastructure reserved ranges gate readiness without losing values', [], JSON.stringify(failures));
+                } finally {
+                    Object.assign(state, previousState);
+                }
+            })(),
             ...[
                 ['scenario', 'disconnected'],
                 ['region', 'azure_commercial'],

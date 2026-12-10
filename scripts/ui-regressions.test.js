@@ -841,6 +841,46 @@ test('Infrastructure pool ownership and invalid addresses control real output re
     });
 });
 
+test('Imported reserved infrastructure requires an eligible deployment choice', { timeout: 90000 }, async t => {
+    await visit(t, '/index.html?ui=import-reserved-infrastructure', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await loadTemplate(page, '2-Node Standard Cluster');
+        await page.getByRole('button', { name: '💾 Export', exact: true }).click();
+        const payload = JSON.parse(await downloadText(page, page.getByRole('dialog').getByRole('button', { name: 'Export JSON', exact: true })));
+        Object.assign(payload.state, {
+            infraCidr: '10.100.0.0/24', infraCidrAuto: false,
+            infra: { start: '10.100.0.10', end: '10.100.0.20' }, infraGateway: '10.100.0.1',
+            infraGatewayManual: true, infraPoolManual: true, dnsServers: ['192.168.1.254'], proxy: 'no_proxy'
+        });
+        payload.state.nodeSettings.forEach((node, index) => { node.ipCidr = '10.100.0.' + (index + 2) + '/24'; });
+        for (const mode of [null, 'unknown', 'pre_2610_or_aks', 'new_2610_no_aks']) {
+            payload.state.arbReservedRangeMode = mode;
+            await page.getByRole('button', { name: '📁 Import', exact: true }).click();
+            const [chooser] = await Promise.all([
+                page.waitForEvent('filechooser'),
+                page.getByText('Import ODIN Designer Configuration', { exact: true }).click()
+            ]);
+            await chooser.setFiles({ name: 'designer.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload)) });
+            await expect(page.locator('#infra-cidr')).toHaveValue('10.100.0.0/24');
+            await expect(page.locator('#infra-ip-start')).toHaveValue('10.100.0.10');
+            await expect(page.locator('#infra-ip-end')).toHaveValue('10.100.0.20');
+            await expect(page.locator('#infra-default-gateway')).toHaveValue('10.100.0.1');
+            const allowed = mode === 'new_2610_no_aks';
+            await expect(page.locator('[data-arb-range-mode="pre_2610_or_aks"]')).toHaveAttribute('aria-pressed', String(mode === 'pre_2610_or_aks'));
+            await expect(page.locator('[data-arb-range-mode="new_2610_no_aks"]')).toHaveAttribute('aria-pressed', String(allowed));
+            await expect(page.locator('#generate-report-btn')).toHaveJSProperty('disabled', !allowed);
+            await expect(page.locator('#generate-arm-btn')).toHaveJSProperty('disabled', !allowed);
+            if (allowed) await expect(page.locator('#wizard-progress-text')).toContainText('100%');
+            else await expect(page.locator('#wizard-progress-text')).not.toContainText('100%');
+        }
+        await page.locator('[data-arb-range-mode="pre_2610_or_aks"]').click();
+        await expect(page.locator('#generate-report-btn')).toBeDisabled();
+        await page.locator('[data-arb-range-mode="new_2610_no_aks"]').click();
+        await expect(page.locator('#generate-report-btn')).toBeEnabled();
+        await expect(page.locator('#generate-arm-btn')).toBeEnabled();
+    });
+});
+
 test('Switchless three/four-node storage requires distinct custom subnets and survives switched inverse', { timeout: 90000 }, async t => {
     await visit(t, '/index.html?ui=switchless-subnets', async page => {
         await page.getByRole('button', { name: 'Skip', exact: true }).click();

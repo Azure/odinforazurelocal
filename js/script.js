@@ -678,7 +678,7 @@ function computeWizardProgress() {
 
     // Infrastructure network inputs
     add('Infrastructure CIDR', Boolean(state.infraCidr));
-    add('Infrastructure IP Pool', Boolean(state.infra && state.infra.start && state.infra.end));
+    add('Infrastructure IP Pool', Boolean(state.infra && state.infra.start && state.infra.end && isInfraReservedRangeEligible()));
 
     if (state.ip === 'static') {
         add('Default Gateway', Boolean(state.infraGateway));
@@ -886,7 +886,7 @@ function getReportReadiness() {
     if (!state.scenario) missing.push('Deployment Type');
     if (!state.architecture) missing.push('Architecture');
     if (!state.infraCidr) missing.push('Infrastructure Network (CIDR)');
-    if (!state.infra || !state.infra.start || !state.infra.end) missing.push('Infrastructure IP Pool (Start/End)');
+    if (!state.infra || !state.infra.start || !state.infra.end || !isInfraReservedRangeEligible()) missing.push('Infrastructure IP Pool (Start/End)');
     if (getProxyServerIpError(state)) missing.push('Proxy Server IP');
     const dnsError = getDnsValidationError();
     if (dnsError) missing.push(dnsError);
@@ -6557,6 +6557,7 @@ function updateStepIndicators() {
             if (!state.infraCidr) return false;
             // Infrastructure IP Pool (start and end) must be set
             if (!state.infra || !state.infra.start || !state.infra.end) return false;
+            if (!isInfraReservedRangeEligible()) return false;
             // Default Gateway is required for static IP
             if (state.ip === 'static' && !state.infraGateway) return false;
             // Proxy server IP is required when proxy is enabled
@@ -7623,6 +7624,14 @@ function getInfraReservedRangeError(subject, overlap) {
         return `${subject} is inside 10.96.0.0/12, which clusters created before Azure Local 2610 and AKS on Azure Local reserve. Choose a network outside 10.96.0.0/12, for example 10.0–10.95.x, 172.16.x or 192.168.x, or change the deployment selection above.`;
     }
     return '';
+}
+
+function isInfraReservedRangeEligible() {
+    const subnet = getIpv4SubnetInfo(state.infraCidr || '');
+    if (subnet && getInfraReservedRangeError('Infrastructure Network CIDR', getReservedRangeOverlap(subnet.network, subnet.broadcast)) !== null) return false;
+    const start = ipv4ToInt(state.infra && state.infra.start);
+    const end = ipv4ToInt(state.infra && state.infra.end);
+    return start === null || end === null || getInfraReservedRangeError('Infrastructure IP Pool', getReservedRangeOverlap(start, end)) === null;
 }
 
 function renderInfraReservedRangeNote() {
