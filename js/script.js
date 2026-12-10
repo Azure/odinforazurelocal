@@ -7566,7 +7566,7 @@ function getProxyServerIpError(s) {
     const nodes = Array.isArray(s.nodeSettings) ? s.nodeSettings : [];
     for (let i = 0; i < nodes.length; i++) {
         const nodeIp = String((nodes[i] && nodes[i].ipCidr) || '').split('/')[0].trim();
-        if (nodeIp && nodeIp === value) {
+        if (ipv4Regex.test(nodeIp) && ipToLong(nodeIp) === ipL) {
             return `${label} ${value} can't be the same as ${String(nodes[i].name || '').trim() || 'Node ' + (i + 1)}'s IP address.`;
         }
     }
