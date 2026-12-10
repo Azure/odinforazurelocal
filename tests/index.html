@@ -5899,8 +5899,9 @@
             ...[
                 ['stale template gateway and pool', '198.51.100.1', '198.51.100.10', '198.51.100.20', 'replaced', 'replaced'],
                 ['gateway typed with a prefix length', '192.0.2.1/24', '192.0.2.20', '192.0.2.25', 'replaced', 'kept'],
-                ['manual gateway and pool inside the network', '192.0.2.254', '192.0.2.20', '192.0.2.25', 'kept', 'kept']
-            ].map(([label, gateway, poolStart, poolEnd, gatewayExpected, poolExpected]) => {
+                ['manual gateway and pool inside the network', '192.0.2.254', '192.0.2.20', '192.0.2.25', 'kept', 'kept'],
+                ['replacement gateway remains node-safe when .1 is a node IP', '198.51.100.1', '198.51.100.10', '198.51.100.20', 'replaced', 'replaced', [{ name: 'node1', ipCidr: '192.0.2.1/24' }, { name: 'node2', ipCidr: '192.0.2.2/24' }]]
+            ].map(([label, gateway, poolStart, poolEnd, gatewayExpected, poolExpected, nodeSettings]) => {
                 const previousState = JSON.parse(JSON.stringify(state));
                 const previousSave = saveStateToLocalStorage;
                 const previousUi = updateUI;
@@ -5918,7 +5919,7 @@
                     Object.assign(state, getInitialWizardState(), {
                         scenario: 'connected', ip: 'static', nodes: '2', infraCidrAuto: false,
                         infraGatewayManual: true, infraPoolManual: true,
-                        nodeSettings: [{ name: 'node1', ipCidr: '192.0.2.2/24' }, { name: 'node2', ipCidr: '192.0.2.3/24' }]
+                        nodeSettings: nodeSettings || [{ name: 'node1', ipCidr: '192.0.2.2/24' }, { name: 'node2', ipCidr: '192.0.2.3/24' }]
                     });
                     host.querySelector('#infra-default-gateway').value = gateway;
                     host.querySelector('#infra-ip-start').value = poolStart;

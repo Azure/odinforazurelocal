@@ -8210,6 +8210,7 @@ function autoFillInfraNetworkFromNodes() {
 
     const filled = [];
     const skipped = [];
+    let resetGatewayManualAfterValidation = false;
 
     // CIDR — auto-fill unless the user manually edited it.
     if (cidrInput && state.infraCidrAuto !== false && result.cidr) {
@@ -8242,7 +8243,7 @@ function autoFillInfraNetworkFromNodes() {
         } else if (fitsTargetCidr(result.gateway)) {
             const replacedManual = state.infraGatewayManual && gwInput.value.trim();
             gwInput.value = result.gateway;
-            state.infraGatewayManual = false;
+            if (replacedManual) resetGatewayManualAfterValidation = true;
             filled.push(replacedManual
                 ? 'gateway (replaced ' + replacedManual + ', which is not a valid address in ' + targetSubnet.cidr + ')'
                 : 'gateway' + (result.gatewayShifted ? ' (shifted to broadcast-1 — .1 was in use by a node)' : ''));
@@ -8271,6 +8272,7 @@ function autoFillInfraNetworkFromNodes() {
     // Re-run validation to refresh state.infra, gateway state, and the
     // success / error banners.
     updateInfraNetwork();
+    if (resetGatewayManualAfterValidation) state.infraGatewayManual = false;
 
     // Toast the outcome.
     if (typeof showNotification === 'function') {
