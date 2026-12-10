@@ -2973,8 +2973,12 @@
             try {
                 for (const [label, extra, expected] of [
                     ['new 2610+, no AKS', { arbReservedRangeMode: 'new_2610_no_aks' }, 'Step 15 selection: new Azure Local 2610+ deployment without AKS'],
+                    ['no deployment choice', {}, 'without selecting "New deployment on Azure Local 2610 or later" on Step 15'],
+                    ['pre-2610 or AKS choice', { arbReservedRangeMode: 'pre_2610_or_aks' }, 'without selecting "New deployment on Azure Local 2610 or later" on Step 15'],
                     ['AKS-based Sizer workloads', { arbReservedRangeMode: 'new_2610_no_aks', sizerWorkloads: [{ type: 'aks', name: 'Demo AKS' }] },
-                        'without selecting "New deployment on Azure Local 2610 or later" on Step 15']
+                        'This design includes AKS-based workloads from the Sizer'],
+                    ['disconnected', { scenario: 'disconnected', arbReservedRangeMode: 'new_2610_no_aks' },
+                        'which disconnected deployments still reserve']
                 ]) {
                     localStorage.setItem('azloc_report_payload', JSON.stringify({
                         generatedAt: '2026-12-05T00:00:00.000Z',
@@ -2995,12 +2999,18 @@
                     try {
                         await loaded;
                         const text = frame.contentDocument.getElementById('report-validations').textContent;
+                        const rangeRows = Array.from(frame.contentDocument.querySelectorAll('#report-validations div'))
+                            .filter(el => ['Infra CIDR', 'DNS servers', 'Proxy server IP'].some(subject =>
+                                el.textContent === subject + ': outside the AKS service range (10.96.0.0/12)'))
+                            .map(el => el.parentElement.textContent);
                         reservedReportResults.push(assert(
                             text.includes('Infra CIDR: outside the AKS service range (10.96.0.0/12)')
                                 && text.includes('DNS servers: outside the AKS service range (10.96.0.0/12)')
                                 && text.includes('Proxy server IP: outside the AKS service range (10.96.0.0/12)')
                                 && text.includes('Proxy server IP provided')
-                                && text.includes(expected)
+                                && rangeRows.length === 3 && rangeRows.every(row => row.includes(expected))
+                                && (!['AKS-based Sizer workloads', 'disconnected'].includes(label)
+                                    || rangeRows.every(row => !row.includes('select that option') && row.includes('Use a range outside 10.96.0.0/12')))
                                 && text.includes('Infra CIDR: outside Arc Resource Bridge reserved ranges (10.96.0.0/24, 10.244.0.0/16)'),
                             'Report flags 10.100.0.0/24 as an AKS service-range warning (' + label + ')', expected, text.includes(expected)));
                     } finally {

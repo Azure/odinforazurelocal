@@ -7509,6 +7509,10 @@
                 aksDetails = 'Inside 10.96.0.0/12; see the Arc Resource Bridge reserved-range check.';
             } else if (isAksServiceRangeAcknowledged(s)) {
                 aksDetails = 'Inside 10.96.0.0/12. Step 15 selection: new Azure Local 2610+ deployment without AKS (Arc Resource Bridge 1.8.0 reserves only 10.96.0.0/24). AKS on Azure Local is not supported on this cluster, and clusters created before 2610 still reserve 10.96.0.0/12.';
+            } else if (getAksServiceRangeAckBlocker(s) === 'disconnected') {
+                aksDetails = 'Inside 10.96.0.0/12, which disconnected deployments still reserve. Use a range outside 10.96.0.0/12.';
+            } else if (getAksServiceRangeAckBlocker(s) === 'aks_workloads') {
+                aksDetails = 'Inside 10.96.0.0/12. This design includes AKS-based workloads from the Sizer, and AKS on Azure Local always reserves 10.96.0.0/12. Use a range outside 10.96.0.0/12.';
             } else {
                 aksDetails = 'Inside 10.96.0.0/12 without selecting "New deployment on Azure Local 2610 or later" on Step 15. Use a range outside 10.96.0.0/12, or select that option if this is a new 2610+ deployment that will not use AKS.';
             }
