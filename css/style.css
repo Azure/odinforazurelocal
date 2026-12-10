@@ -1549,6 +1549,11 @@ header .header-description {
     text-align: left;
 }
 
+.arb-range-mode-options .option-card:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 3px;
+}
+
 .arb-range-mode-options .option-card:hover {
     background: var(--choice-card-bg);
     border-color: var(--accent-blue);
