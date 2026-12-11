@@ -716,7 +716,7 @@
         <section id="reserved-subnets" class="section">
             <h2>Reserved Subnets: ARB &amp; AKS</h2>
 
-            <p>The Arc Resource Bridge (ARB) VM reserves specific IP ranges for internal Kubernetes operations. <strong>Never use these ranges for your private endpoint networks</strong> — traffic will fail to route correctly.</p>
+            <p>Arc Resource Bridge (ARB) and AKS on Azure Local reserve internal Kubernetes ranges for services and pod networking. <strong>Never use these ranges for your private endpoint networks</strong> — traffic will fail to route correctly.</p>
 
             <div class="reserved-subnets-warning">
                 <h3>⚠️ Critical: Avoid IP Overlaps</h3>
@@ -724,28 +724,34 @@
             </div>
 
             <div class="reserved-subnets-table">
-                <h3>ARB Reserved IP Ranges</h3>
+                <h3>Arc Resource Bridge / AKS Reserved Kubernetes Ranges</h3>
                 <table class="comparison-table">
                     <thead>
                         <tr>
-                            <th>Service Component</th>
-                            <th>Designated IP Range</th>
-                            <th>IP Address Range</th>
+                            <th>Component and Deployment</th>
+                            <th>Service CIDR</th>
+                            <th>Pod CIDR</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td><strong>Arc Resource Bridge Kubernetes Pods</strong></td>
+                            <td><strong>Arc Resource Bridge</strong> — new Azure Local deployments starting with 2610 (ARB 1.8.0)</td>
+                            <td><code>10.96.0.0/24</code></td>
                             <td><code>10.244.0.0/16</code></td>
-                            <td>10.244.0.1 to 10.244.255.254</td>
                         </tr>
                         <tr>
-                            <td><strong>Arc Resource Bridge Kubernetes Services</strong></td>
+                            <td><strong>Arc Resource Bridge</strong> — deployments created before 2610, including after an update to 2610 or later</td>
                             <td><code>10.96.0.0/12</code></td>
-                            <td>10.96.0.1 to 10.111.255.254</td>
+                            <td><code>10.244.0.0/16</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>AKS on Azure Local</strong> — including new deployments on 2610 or later</td>
+                            <td><code>10.96.0.0/12</code></td>
+                            <td><code>10.244.0.0/16</code> by default; configurable at AKS cluster creation</td>
                         </tr>
                     </tbody>
                 </table>
+                <p>Private endpoints that AKS workloads use (for example Azure Container Registry, Key Vault or Storage) must be outside <code>10.96.0.0/12</code> even on new 2610+ deployments. See <a href="https://learn.microsoft.com/azure/azure-local/plan/cloud-deployment-network-considerations#reserved-ip-ranges-to-avoid" target="_blank" rel="noopener noreferrer">Reserved IP ranges to avoid</a>.</p>
             </div>
 
             <div class="ip-conflict-example">

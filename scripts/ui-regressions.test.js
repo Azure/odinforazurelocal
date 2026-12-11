@@ -1177,6 +1177,20 @@ test('Reserved-range manual checks and gateway checks reach the Designer and rep
     });
 });
 
+test('Outbound guide separates Arc Resource Bridge and AKS reserved ranges', async t => {
+    await visit(t, '/docs/outbound-connectivity/?ui=reserved-ranges', async page => {
+        const rows = page.locator('#reserved-subnets .reserved-subnets-table tbody tr');
+        await expect(rows).toHaveCount(3);
+        await expect(rows.nth(0)).toContainText('starting with 2610');
+        await expect(rows.nth(0)).toContainText('10.96.0.0/24');
+        await expect(rows.nth(1)).toContainText('created before 2610');
+        await expect(rows.nth(1)).toContainText('10.96.0.0/12');
+        await expect(rows.nth(2)).toContainText('AKS on Azure Local');
+        await expect(rows.nth(2)).toContainText('10.96.0.0/12');
+        await expect(page.locator('#reserved-subnets a[href*="reserved-ip-ranges-to-avoid"]')).toHaveCount(1);
+    });
+});
+
 test('Offline report diagram bundle matches the source SVG assets', async () => {
     const window = {};
     vm.runInNewContext(await fs.readFile(path.resolve('report', 'diagram-assets.js'), 'utf8'), { window });
