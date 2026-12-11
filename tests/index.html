@@ -1955,7 +1955,7 @@
                             const imported = prepareDesignerImport({ state: { scenario: 'disconnected', clusterRole: 'workload',
                                 architecture: 'disaggregated', nodes: '8', disaggRackCount: racks, disaggNodesPerRack: perRack, witnessType } });
                             Object.assign(state, getInitialWizardState(), imported.state);
-                            results.push(imported.ok && state.nodes === '2' && state.witnessType === witnessType
+                            results.push(imported.ok && state.nodes === '2' && state.witnessType === (witnessType === 'Cloud' ? null : witnessType)
                                 && !isWitnessTypeLocked() && getDefaultWitnessType() === null
                                 && getReportReadiness().missing.includes(message) && getArmReadiness().missing.includes(message));
                         }
@@ -1968,6 +1968,26 @@
                     return assert(results.every(Boolean) && recovered && target === 'step-da3',
                         'Disconnected disaggregated two-machine imports block report and ARM and link to DA3 until corrected',
                         'all imports blocked, corrected total accepted, and target step-da3', JSON.stringify({ results, recovered, target }));
+                } finally {
+                    Object.assign(state, original);
+                }
+            })(),
+            (() => {
+                const original = JSON.parse(JSON.stringify(state));
+                try {
+                    const results = [];
+                    for (const architecture of ['hyperconverged', 'disaggregated']) {
+                        const imported = prepareDesignerImport({ state: { scenario: 'disconnected', architecture,
+                            nodes: '3', disaggRackCount: 1, disaggNodesPerRack: 3, witnessType: 'Cloud' } });
+                        Object.assign(state, getInitialWizardState(), imported.state);
+                        results.push(imported.ok && state.witnessType === null);
+                        state.witnessType = 'Cloud';
+                        results.push(getReportReadiness().missing.includes('Cloud Witness Type')
+                            && getArmReadiness().missing.includes('Cloud Witness Type'));
+                    }
+                    results.push(findStepForMissingItem('Disconnected operations does not support two-machine deployments (DA3)') === 'step-da3');
+                    return assert(results.every(Boolean), 'Disconnected Cloud witness imports and readiness are blocked, and DA3 warning links to DA3',
+                        'all checks pass', JSON.stringify(results));
                 } finally {
                     Object.assign(state, original);
                 }

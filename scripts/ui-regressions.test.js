@@ -613,9 +613,46 @@ test('Disconnected disaggregated imports show and block unsupported DA3 totals',
         await expect(page.locator('#step-3-5 .option-card[data-value="Cloud"]')).toHaveClass(/disabled/);
         await expect(page.locator('#generate-report-btn')).toBeDisabled();
         await expect(page.locator('#generate-arm-btn')).toBeDisabled();
+        const missing = page.locator('#missing-sections-list').getByText('Disconnected operations does not support two-machine deployments (DA3)');
+        await expect(missing.locator('..')).toHaveAttribute('href', '#step-da3');
+        await missing.click();
         await page.locator('#da-nodes-per-rack').press('ArrowRight');
         await expect(page.locator('#da3-two-machine-warning')).not.toBeVisible();
         await expect(page.locator('#da3-scale-summary')).toContainText('2 rack(s) × 2 machines');
+        await expect(page.locator('#step-3-5 .option-card[data-value="Cloud"]')).toHaveClass(/disabled/);
+        await expect(page.locator('#step-3-5 .option-card[data-value="NoWitness"]')).toHaveClass(/selected/);
+    });
+});
+
+test('Disconnected imports cannot select or retain Cloud witness', { timeout: 90000 }, async t => {
+    await visit(t, '/index.html?ui=disconnected-cloud-witness', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await page.getByRole('button', { name: '📁 Import' }).click();
+        const [chooser] = await Promise.all([
+            page.waitForEvent('filechooser'),
+            page.getByText('Import ODIN Designer Configuration').click()
+        ]);
+        await chooser.setFiles({
+            name: 'disconnected-cloud.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify({ state: {
+                scenario: 'disconnected', clusterRole: 'workload', architecture: 'disaggregated',
+                fqdnConfirmed: true, autonomousCloudFqdn: 'mgmt.example.test',
+                disaggStorageType: 'fc_san', disaggRackCount: 1, disaggNodesPerRack: 3,
+                nodes: '3', witnessType: 'Cloud'
+            } }))
+        });
+        await expect(page.getByText('Configuration imported and updated for this version', { exact: false })).toBeVisible();
+        const cloud = page.locator('#step-3-5 .option-card[data-value="Cloud"]');
+        const none = page.locator('#step-3-5 .option-card[data-value="NoWitness"]');
+        await expect(cloud).toHaveClass(/disabled/);
+        await expect(cloud).not.toHaveClass(/selected/);
+        await expect(page.locator('#generate-arm-btn')).toBeDisabled();
+        await cloud.click({ force: true });
+        await expect(cloud).not.toHaveClass(/selected/);
+        await none.click();
+        await expect(none).toHaveClass(/selected/);
+        await expect(page.locator('#summary-content')).toContainText('NoWitness');
     });
 });
 

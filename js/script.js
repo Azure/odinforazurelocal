@@ -898,6 +898,9 @@ function getReportReadiness() {
     if (state.scenario === 'disconnected' && state.clusterRole && !state.fqdnConfirmed) {
         missing.push('Confirm Autonomous Cloud FQDN');
     }
+    if (state.scenario === 'disconnected' && state.witnessType === 'Cloud') {
+        missing.push('Cloud Witness Type');
+    }
 
     // Disaggregated architecture has its own readiness checks
     if (state.architecture === 'disaggregated') {
@@ -2730,6 +2733,9 @@ function generateReport() {
 }
 
 function selectOption(category, value) {
+    if (category === 'witnessType' && value === 'Cloud' && state.scenario === 'disconnected') {
+        return;
+    }
     if (category === 'outbound' && value === 'private' && !isPrivatePathAvailableForRegion(state.region)) {
         showToast('Private Path requires Arc Gateway, which is unavailable for the selected Azure cloud.', 'warning');
         return;
@@ -2802,6 +2808,7 @@ function selectOption(category, value) {
     // Reset chains
     if (category === 'scenario') {
         state.scenario = value;
+        if (value === 'disconnected' && state.witnessType === 'Cloud') state.witnessType = null;
         state.architecture = null; // Reset architecture when scenario changes
         state.region = null;
         state.localInstanceRegion = null;
@@ -4690,7 +4697,7 @@ function updateUI() {
             witnessInfoBox.innerHTML = `<strong>Cloud witness is required</strong> for ${state.scale === 'rack_aware' ? 'Rack Aware clusters' : '2-node clusters'}.`;
         }
     } else {
-        // Not locked - enable both cards
+        // Not locked - enable the available cards
         Object.values(cards.witnessType).forEach(c => {
             if (c) {
                 c.classList.remove('disabled');
@@ -4702,11 +4709,17 @@ function updateUI() {
         if (cloudWitnessCard) {
             const badge = cloudWitnessCard.querySelector('.badge-required');
             if (badge) badge.remove();
+            if (state.scenario === 'disconnected') {
+                cloudWitnessCard.classList.add('disabled');
+                cloudWitnessCard.title = 'Disconnected operations does not support Cloud witness';
+            }
         }
 
         // Update info box
         if (witnessInfoBox) {
-            witnessInfoBox.innerHTML = 'The witness type is automatically determined based on your cluster configuration.';
+            witnessInfoBox.textContent = state.scenario === 'disconnected'
+                ? 'Disconnected operations does not support Cloud witness.'
+                : 'The witness type is automatically determined based on your cluster configuration.';
         }
     }
 
@@ -8695,7 +8708,7 @@ function isUnsupportedDisconnectedDisaggTotal(s = state) {
 }
 
 function isWitnessTypeLocked(s = state) {
-    if (isUnsupportedDisconnectedDisaggTotal(s)) return false;
+    if (s.scenario === 'disconnected') return false;
     // Rack Aware clusters must use Cloud witness
     if (s.scale === 'rack_aware') {
         return true;
@@ -9644,6 +9657,10 @@ function migrateDesignerState(candidate) {
             candidate.witnessType = getDefaultWitnessType(topology);
             migrations.push('default witness type for disaggregated design');
         }
+    }
+    if (candidate.scenario === 'disconnected' && candidate.witnessType === 'Cloud') {
+        candidate.witnessType = null;
+        migrations.push('unsupported Cloud witness for disconnected operations');
     }
     if (candidate.arbReservedRangeMode !== null
         && candidate.arbReservedRangeMode !== 'new_2610_no_aks'
