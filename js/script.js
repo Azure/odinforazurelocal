@@ -9787,6 +9787,7 @@ function importConfiguration() {
 
                             // Update UI with error handling
                             try {
+                                if (typeof restoreDisaggregatedUI === 'function') restoreDisaggregatedUI();
                                 updateUI();
                                 // Render DNS servers if imported (fixes Issue #64)
                                 if (state.dnsServers && state.dnsServers.length > 0) {

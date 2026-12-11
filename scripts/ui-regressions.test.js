@@ -588,6 +588,37 @@ test('Disaggregated witness step drives valid create-cluster-san witness paramet
     });
 });
 
+test('Disconnected disaggregated imports show and block unsupported DA3 totals', { timeout: 90000 }, async t => {
+    await visit(t, '/index.html?ui=disconnected-disaggregated-import', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await page.getByRole('button', { name: '📁 Import' }).click();
+        const [chooser] = await Promise.all([
+            page.waitForEvent('filechooser'),
+            page.getByText('Import ODIN Designer Configuration').click()
+        ]);
+        await chooser.setFiles({
+            name: 'disconnected.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify({ state: {
+                scenario: 'disconnected', clusterRole: 'workload', architecture: 'disaggregated',
+                fqdnConfirmed: true, autonomousCloudFqdn: 'mgmt.example.test',
+                disaggStorageType: 'fc_san', disaggRackCount: 2, disaggNodesPerRack: 1,
+                nodes: '8', witnessType: 'NoWitness'
+            } }))
+        });
+        await expect(page.locator('#da3-two-machine-warning')).toBeVisible();
+        await expect(page.locator('#step-da3 .option-card[data-value="2"]')).toHaveClass(/selected/);
+        await expect(page.locator('#da-nodes-per-rack')).toHaveValue('1');
+        await expect(page.locator('#da3-scale-summary')).toContainText('2 rack(s) × 1 machines');
+        await expect(page.locator('#step-3-5 .option-card[data-value="Cloud"]')).toHaveClass(/disabled/);
+        await expect(page.locator('#generate-report-btn')).toBeDisabled();
+        await expect(page.locator('#generate-arm-btn')).toBeDisabled();
+        await page.locator('#da-nodes-per-rack').press('ArrowRight');
+        await expect(page.locator('#da3-two-machine-warning')).not.toBeVisible();
+        await expect(page.locator('#da3-scale-summary')).toContainText('2 rack(s) × 2 machines');
+    });
+});
+
 test('Hyperconverged No Witness emits the template "No Witness" value', { timeout: 90000 }, async t => {
     await visit(t, '/index.html?ui=hci-no-witness', async page => {
         await page.getByRole('button', { name: 'Skip', exact: true }).click();
