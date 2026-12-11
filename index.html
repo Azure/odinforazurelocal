@@ -2311,6 +2311,9 @@
                             <p style="margin-top: 0.5rem;">When using a Proxy server, you <span style="font-weight: 700;">must</span> add your Private Endpoints to the <span style="font-weight: 700;">Proxy Bypass List</span> configuration of the physical machines — otherwise the private traffic will attempt to route through the proxy server.
                                 <br><a href="https://learn.microsoft.com/en-us/azure/azure-local/manage/update-proxy-settings" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue); text-decoration: underline;">Configure proxy settings for Azure Local</a>
                             </p>
+                            <p id="pe-aks-reserved-range-note" style="margin-top: 0.5rem;">If AKS workloads will use these private endpoints (for example Azure Container Registry, Key Vault or Storage), their IPs <span style="font-weight: 700;">must</span> be outside <code>10.96.0.0/12</code>. From AKS nodes that range is the internal Kubernetes service network, so traffic to it never reaches the endpoint.
+                                <br><a href="https://learn.microsoft.com/en-us/azure/azure-local/plan/cloud-deployment-network-considerations#reserved-ip-ranges-to-avoid" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue); text-decoration: underline;">Azure Local reserved IP ranges to avoid</a>
+                            </p>
                         </div>
                     </div>
 

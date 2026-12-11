@@ -1134,6 +1134,30 @@ test('Post-deployment connectivity changes are noted for connected designs only'
     });
 });
 
+test('Reserved-range manual checks and gateway checks reach the Designer and report', { timeout: 90000 }, async t => {
+    await visit(t, '/index.html?ui=reserved-range-manual-checks', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await loadTemplate(page, '2-Node Standard Cluster');
+        await page.locator('#step-9b .option-card[data-value="pe_enabled"]').click();
+        await expect(page.locator('#pe-aks-reserved-range-note')).toBeVisible();
+        await expect(page.locator('#pe-aks-reserved-range-note')).toContainText('10.96.0.0/12');
+        await page.locator('#step-9b .option-card[data-value="pe_disabled"]').click();
+        const report = await openOutput(page, '#generate-report-btn');
+        const guidance = report.locator('#report-reserved-range-checks');
+        await expect(guidance).toContainText('VM logical networks');
+        await expect(guidance).toContainText('AKS logical networks');
+        await expect(guidance).toContainText('Private endpoints used by AKS workloads');
+        await expect(guidance.getByRole('link', { name: /IP address planning for AKS/ }))
+            .toHaveAttribute('href', /aks-hci-ip-address-planning/);
+        await expect(report.locator('body')).toContainText('Default gateway: outside Arc Resource Bridge reserved ranges');
+        await expect(report.locator('body')).toContainText('Default gateway: outside the AKS service range (10.96.0.0/12)');
+        const markdown = await downloadText(report, report.getByRole('button', { name: 'Download Markdown', exact: false }));
+        assert.match(markdown, /\*\*Reserved IP ranges - manual checks\*\*/);
+        assert.match(markdown, /- \[ \] AKS logical networks: must not overlap/);
+        assert.match(markdown, /Default gateway: outside the AKS service range/);
+    });
+});
+
 test('Offline report diagram bundle matches the source SVG assets', async () => {
     const window = {};
     vm.runInNewContext(await fs.readFile(path.resolve('report', 'diagram-assets.js'), 'utf8'), { window });

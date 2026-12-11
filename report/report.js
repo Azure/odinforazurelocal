@@ -41,6 +41,21 @@
     });
     window.__odinGetBmcProxyGuidance = function() { return BMC_PROXY_GUIDANCE; };
 
+    const RESERVED_RANGE_MANUAL_CHECKS = Object.freeze({
+        title: 'Reserved IP ranges - manual checks',
+        summary: 'ODIN checks the infrastructure network, default gateway, DNS servers and proxy server IP against the Arc Resource Bridge and AKS reserved ranges. ODIN does not collect the following, so confirm them before deployment:',
+        notes: Object.freeze([
+            'VM logical networks and their default gateways: keep them outside 10.244.0.0/16 and the applicable Arc Resource Bridge service range (10.96.0.0/24 for new Azure Local 2610+ deployments, 10.96.0.0/12 for clusters created before 2610).',
+            'AKS logical networks: must not overlap the AKS service range (10.96.0.0/12) or the AKS pod CIDR (10.244.0.0/16 by default; check any custom pod CIDR set at cluster creation), and must also avoid the Arc Resource Bridge ranges.',
+            'Private endpoints used by AKS workloads, such as Azure Container Registry, Key Vault or Storage: must not have an IP inside 10.96.0.0/12. From AKS nodes that range is the internal Kubernetes service network, so traffic to it never reaches the endpoint.'
+        ]),
+        references: Object.freeze([
+            { title: 'Microsoft: Azure Local reserved IP ranges to avoid', url: RESERVED_IP_RANGES_DOC_URL },
+            { title: 'Microsoft: IP address planning for AKS on Azure Local', url: 'https://learn.microsoft.com/azure/aks/aksarc/aks-hci-ip-address-planning' }
+        ])
+    });
+    window.__odinGetReservedRangeManualChecks = function() { return RESERVED_RANGE_MANUAL_CHECKS; };
+
     const POST_DEPLOYMENT_CONNECTIVITY_NOTE = 'Can be changed after deployment (preview, Azure Local 2610 or later): you can update proxy settings, enable Azure Arc gateway, or move from public path to private path on an existing instance. Microsoft still recommends choosing the intended outbound topology before deployment.';
 
     // Firewall allow-list endpoint URLs per region (consolidated lists from GitHub)
@@ -1869,6 +1884,16 @@
             'The infrastructure IP pool is designed for cluster infrastructure services; size it with headroom if you expect additional services later.'
         ];
         mgmtNotes.forEach(function(n) { md.push('- ' + n); });
+        md.push('');
+        md.push('**' + RESERVED_RANGE_MANUAL_CHECKS.title + '**');
+        md.push('');
+        md.push(RESERVED_RANGE_MANUAL_CHECKS.summary);
+        md.push('');
+        RESERVED_RANGE_MANUAL_CHECKS.notes.forEach(function(note) { md.push('- [ ] ' + note); });
+        md.push('');
+        md.push(RESERVED_RANGE_MANUAL_CHECKS.references.map(function(reference) {
+            return '[' + reference.title + '](' + reference.url + ')';
+        }).join(' · '));
         md.push('');
 
         // Identity & DNS
@@ -7311,6 +7336,14 @@
             + (s.infraCidr ? ('<br><strong>Infra Network:</strong> <span class="summary-value mono">' + escapeHtml(s.infraCidr) + '</span>') : '')
             + (s.infra && s.infra.start && s.infra.end ? ('<br><strong>Infra Range:</strong> <span class="summary-value mono">' + escapeHtml(s.infra.start + ' - ' + s.infra.end) + '</span>') : '')
             + list(mgmtNotes)
+            + '<aside id="report-reserved-range-checks" aria-labelledby="report-reserved-range-checks-title" style="margin-top: 1rem; padding: 0.75rem; border-left: 4px solid var(--warning);">'
+            + '<strong id="report-reserved-range-checks-title">' + escapeHtml(RESERVED_RANGE_MANUAL_CHECKS.title) + '</strong>'
+            + '<p style="margin-top: 0.5rem;">' + escapeHtml(RESERVED_RANGE_MANUAL_CHECKS.summary) + '</p>'
+            + list(RESERVED_RANGE_MANUAL_CHECKS.notes)
+            + RESERVED_RANGE_MANUAL_CHECKS.references.map(function(reference) {
+                return '<p style="margin-top: 0.5rem;"><a href="' + escapeHtml(reference.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(reference.title) + '</a></p>';
+            }).join('')
+            + '</aside>'
             + (function() {
                 // Embed the same Infrastructure Subnet Utilisation bar that
                 // ships in the PPT export, when we have a valid CIDR + the
@@ -7709,6 +7742,11 @@
         // Infrastructure network + VLAN
         add('Infrastructure', 'IP assignment selected', !!s.ip, '');
         add('Infrastructure', 'Infrastructure VLAN selected', !!s.infraVlan, '');
+
+        if (s.infraGateway && ipv4Regex.test(String(s.infraGateway).trim())) {
+            const gatewayL = ipToLong(String(s.infraGateway).trim());
+            addReservedRangeChecks('Infrastructure', 'Default gateway', getReservedRangeFlags(gatewayL, gatewayL));
+        }
 
         if (s.infraVlan === 'custom') {
             const v = parseInt(s.infraVlanId, 10);

@@ -184,6 +184,11 @@
             customExtract: extractInfraNetwork
         },
         {
+            title: 'Reserved IP Ranges - Manual Checks',
+            match: [],
+            customExtract: extractReservedRangeManualChecks
+        },
+        {
             title: 'Active Directory Configuration',
             match: ['Active Directory', 'Identity & DNS']
         },
@@ -1388,6 +1393,24 @@
             links.push({ rid: rid, url: reference.url });
         });
         return { bullets: bullets, sources: ['OEM/BMC proxy bypass guidance'], links: links };
+    }
+
+    function extractReservedRangeManualChecks() {
+        if (typeof window.__odinGetReservedRangeManualChecks !== 'function') return null;
+        const guidance = window.__odinGetReservedRangeManualChecks();
+        const bullets = [{ text: guidance.summary, lvl: 1 }];
+        const links = [];
+        guidance.notes.forEach(function(note) {
+            bullets.push({ text: note, lvl: 1 });
+        });
+        guidance.references.forEach(function(reference, index) {
+            const rid = 101 + index;
+            bullets.push({ text: reference.title, lvl: 1, runs: [
+                { text: reference.title, color: '93C5FD', linkRid: rid }
+            ] });
+            links.push({ rid: rid, url: reference.url });
+        });
+        return { bullets: bullets, sources: ['Reserved IP ranges manual checks'], links: links };
     }
 
     // Private Endpoints slide: per-PE name + Private Link FQDN + the most
