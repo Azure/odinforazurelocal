@@ -196,6 +196,10 @@ const SEED_PAYLOAD = {
                                         relationships.some(text => text.includes(reference.url))),
                                     hasRenderedBmcGuidance: window.__odinGetBmcProxyGuidance().notes.every(note =>
                                         document.getElementById('report-bmc-proxy-guidance').textContent.includes(note)),
+                                    hasReservedRangeSlide: slideText.some(text => text.includes('Reserved IP Ranges - Manual Checks')
+                                        && window.__odinGetReservedRangeManualChecks().notes.every(note => text.includes(note)))
+                                        && window.__odinGetReservedRangeManualChecks().references.every(reference =>
+                                            relationships.some(text => text.includes(reference.url))),
                                     bypassUnchanged: !window.__odinBuildProxyBypassList(window.__odinGetReportState())
                                         .some(entry => entry.includes('169.254'))
                                 });
@@ -240,6 +244,9 @@ const SEED_PAYLOAD = {
         if (!result.hasGpuWorkerSizes) throw new Error('Supported GPU worker size details are missing from PowerPoint');
         if (!result.hasBmcGuidance || !result.hasBmcGuidanceLinks || !result.hasRenderedBmcGuidance || !result.bypassUnchanged) {
             throw new Error('OEM/BMC caveat must appear in HTML and PowerPoint with sources, without adding bypass ranges');
+        }
+        if (!result.hasReservedRangeSlide) {
+            throw new Error('Reserved IP range manual checks slide is missing notes or reference links');
         }
         if (!result.hasSeparateBmcSlide || !result.hasInfraContinuation
             || result.infraDiagramBulletCount < 1 || result.infraDiagramBulletCount > 8) {
