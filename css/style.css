@@ -1048,7 +1048,7 @@ header .header-description {
 }
 
 
-/* DA1 storage-type Preview badge — iSCSI external SAN is in preview.
+/* Option-card Preview badge (for example, preview Azure Government regions).
    Separate from .coming-soon-badge (still used by the private-path feature above). */
 .preview-badge {
     position: absolute;
@@ -1079,11 +1079,6 @@ header .header-description {
     font-size: 0.8rem;
     color: var(--text-secondary);
     line-height: 1.5;
-}
-
-.da1-san-note .preview-tag {
-    color: var(--accent-purple);
-    font-weight: 700;
 }
 
 .da1-san-vendors {
