@@ -4634,9 +4634,14 @@ function updateUI() {
     const witnessInfoBox = document.getElementById('witness-info');
     const cloudWitnessCard = cards.witnessType && cards.witnessType.Cloud;
 
-    if (!state.nodes) {
+    if (!state.nodes || (state.architecture === 'disaggregated' && !(state.disaggRackCount && state.disaggNodesPerRack))) {
         // No nodes selected yet - disable both cards
-        Object.values(cards.witnessType).forEach(c => c && c.classList.add('disabled'));
+        Object.values(cards.witnessType).forEach(c => {
+            if (c) {
+                c.classList.add('disabled');
+                c.title = '';
+            }
+        });
         // Remove "Required" badge from Cloud card
         if (cloudWitnessCard) {
             const badge = cloudWitnessCard.querySelector('.badge-required');
@@ -4660,6 +4665,7 @@ function updateUI() {
 
         // Add "Required" badge to Cloud card when witness is locked
         if (cloudWitnessCard) {
+            cloudWitnessCard.classList.remove('disabled');
             if (!cloudWitnessCard.querySelector('.badge-required')) {
                 const badge = document.createElement('div');
                 badge.className = 'badge-required';
@@ -9612,10 +9618,11 @@ function migrateDesignerState(candidate) {
         candidate.witnessType = 'NoWitness';
         migrations.push('ARM-format witness type');
     }
-    if (candidate.architecture === 'disaggregated' && !candidate.witnessType) {
+    if (candidate.architecture === 'disaggregated') {
         const total = (candidate.disaggRackCount || 0) * (candidate.disaggNodesPerRack || 0);
-        if (total > 0) {
-            candidate.witnessType = getDefaultWitnessType(Object.assign({}, candidate, { nodes: String(total) }));
+        const topology = Object.assign({}, candidate, { nodes: String(total) });
+        if (total > 0 && (!candidate.witnessType || (isWitnessTypeLocked(topology) && candidate.witnessType !== 'Cloud'))) {
+            candidate.witnessType = getDefaultWitnessType(topology);
             migrations.push('default witness type for disaggregated design');
         }
     }

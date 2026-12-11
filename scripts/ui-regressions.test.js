@@ -550,6 +550,41 @@ test('Disaggregated witness step drives valid create-cluster-san witness paramet
         await expect(none).not.toHaveClass(/disabled/);
         await cloud.click();
         await expect(cloud).toHaveClass(/selected/);
+
+        for (const [section, value] of [['da1', 'iscsi_6nic'], ['da2', 'true']]) {
+            await page.locator('#step-' + section + ' .option-card[data-value="' + value + '"]').click();
+            await expect(cloud).toHaveClass(/disabled/);
+            await expect(none).toHaveClass(/disabled/);
+            await expect(cloud).not.toHaveClass(/selected/);
+            await expect(none).not.toHaveClass(/selected/);
+            await expect(page.locator('#summary-content')).not.toContainText('Cloud Witness Type');
+            await expect(page.locator('#generate-arm-btn')).toBeDisabled();
+            await page.locator('#step-da3 .option-card[data-value="1"]').click();
+            await perRack.press('Home');
+            await perRack.press('ArrowRight');
+            await expect(cloud).toHaveClass(/selected/);
+            await expect(cloud).not.toHaveClass(/disabled/);
+            await expect(none).toHaveClass(/disabled/);
+        }
+
+        await page.getByRole('button', { name: '📁 Import' }).click();
+        const [chooser] = await Promise.all([
+            page.waitForEvent('filechooser'),
+            page.getByText('Import ODIN Designer Configuration').click()
+        ]);
+        await chooser.setFiles({
+            name: 'disaggregated.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify({ state: {
+                scenario: 'connected', architecture: 'disaggregated', disaggStorageType: 'fc_san',
+                disaggRackCount: 1, disaggNodesPerRack: 2, nodes: '8', witnessType: 'NoWitness'
+            } }))
+        });
+        await expect(page.getByText('Configuration imported and updated for this version', { exact: false })).toBeVisible();
+        await expect(cloud).toHaveClass(/selected/);
+        await expect(cloud).not.toHaveClass(/disabled/);
+        await expect(none).toHaveClass(/disabled/);
+        await expect(page.locator('#summary-content')).toContainText('Cloud Witness Type');
     });
 });
 

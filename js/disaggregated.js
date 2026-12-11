@@ -73,6 +73,7 @@ function selectDisaggOption(category, value) {
         state.disaggPortCount = null;
         state.disaggRackCount = null;
         state.disaggNodesPerRack = null;
+        state.witnessType = null;
         state.disaggSpineCount = null;
         // Reset port config on storage type change
         state.disaggPortConfig = {};
@@ -134,6 +135,7 @@ function selectDisaggOption(category, value) {
         state.disaggBackupEnabled = value;
         state.disaggRackCount = null;
         state.disaggNodesPerRack = null;
+        state.witnessType = null;
         // Reset adapter mapping when backup changes (vNIC mode affects port assignments)
         state.disaggAdapterMapping = {};
         state.disaggAdapterMappingConfirmed = false;

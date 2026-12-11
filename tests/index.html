@@ -1938,11 +1938,12 @@
             })(),
             (() => {
                 const disagg = (racks, perRack, witnessType) => prepareDesignerImport({ state: { scenario: 'connected',
-                    architecture: 'disaggregated', disaggRackCount: racks, disaggNodesPerRack: perRack, witnessType } }).state.witnessType;
-                const results = [disagg(1, 2, null), disagg(2, 4, null), disagg(2, 4, 'Cloud'), disagg(2, 4, 'No Witness'), disagg(null, null, null)];
-                return assert(JSON.stringify(results) === JSON.stringify(['Cloud', 'NoWitness', 'Cloud', 'NoWitness', null]),
+                    architecture: 'disaggregated', nodes: '8', disaggRackCount: racks, disaggNodesPerRack: perRack, witnessType } }).state.witnessType;
+                const results = [disagg(1, 2, null), disagg(1, 2, 'NoWitness'), disagg(2, 1, 'No Witness'),
+                    disagg(2, 4, null), disagg(2, 4, 'Cloud'), disagg(2, 4, 'No Witness'), disagg(null, null, null)];
+                return assert(JSON.stringify(results) === JSON.stringify(['Cloud', 'Cloud', 'Cloud', 'NoWitness', 'Cloud', 'NoWitness', null]),
                 'Imported disaggregated designs get a witness default for their machine total (issues #315/#316)',
-                '["Cloud","NoWitness","Cloud","NoWitness",null]', JSON.stringify(results));
+                '["Cloud","Cloud","Cloud","NoWitness","Cloud","NoWitness",null]', JSON.stringify(results));
             })()
         ]);
 
