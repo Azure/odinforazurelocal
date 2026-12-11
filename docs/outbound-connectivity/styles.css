@@ -2033,6 +2033,17 @@ a:hover {
     font-weight: 600;
 }
 
+@media (max-width: 600px) {
+    .reserved-subnets-table .comparison-table th,
+    .reserved-subnets-table .comparison-table td {
+        padding: 10px 6px;
+    }
+
+    .reserved-subnets-table code {
+        padding: 2px 4px;
+    }
+}
+
 /* IP Conflict Example */
 .ip-conflict-example {
     margin-bottom: 40px;
