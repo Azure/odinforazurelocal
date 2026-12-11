@@ -1134,6 +1134,25 @@ test('Post-deployment connectivity changes are noted for connected designs only'
     });
 });
 
+test('iSCSI external SAN is presented as generally available in Designer and Sizer', { timeout: 90000 }, async t => {
+    await visit(t, '/index.html?ui=iscsi-ga', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await loadTemplate(page, '64-Node Disaggregated Storage Cluster');
+        const iscsi = page.locator('#step-da1 .option-card[data-value="iscsi_6nic"]');
+        await expect(iscsi).toBeVisible();
+        await expect(iscsi.locator('.preview-badge')).toHaveCount(0);
+        const availability = page.locator('#step-da1 .da1-san-note');
+        await expect(availability).toContainText('Fibre Channel and iSCSI are generally available');
+        await expect(availability).toContainText('iSCSI requires Azure Local version 2607 or later');
+        await expect(availability).not.toContainText('Preview');
+        await page.goto(server.url + '/sizer/index.html?ui=iscsi-ga');
+        const sizerNote = page.locator('p', { hasText: 'External SAN attach requires' });
+        await expect(sizerNote).toContainText('Fibre Channel and iSCSI are generally available');
+        await expect(sizerNote).toContainText('iSCSI requires Azure Local version 2607 or later');
+        await expect(sizerNote).not.toContainText('preview');
+    });
+});
+
 test('Reserved-range manual checks and gateway checks reach the Designer and report', { timeout: 90000 }, async t => {
     await visit(t, '/index.html?ui=reserved-range-manual-checks', async page => {
         await page.getByRole('button', { name: 'Skip', exact: true }).click();
