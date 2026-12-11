@@ -509,6 +509,64 @@ test('Disaggregated rendered edits survive node boundaries and their inverse', {
     });
 });
 
+test('Disaggregated witness step drives valid create-cluster-san witness parameters', { timeout: 120000 }, async t => {
+    await visit(t, '/index.html?ui=disaggregated-witness', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await loadTemplate(page, '64-Node Disaggregated Storage Cluster');
+        const step = page.locator('#step-3-5');
+        const cloud = step.locator('.option-card[data-value="Cloud"]');
+        const none = step.locator('.option-card[data-value="NoWitness"]');
+        await expect(step).toBeVisible();
+        await expect(none).toHaveClass(/selected/);
+        await expect(page.locator('#summary-content')).toContainText('Cloud Witness Type');
+        let arm = await openOutput(page, '#generate-arm-btn');
+        let payload = JSON.parse(await downloadText(arm, arm.locator('#download-validate-parameters-btn')));
+        assert.equal(payload.parameters.witnessType.value, 'No Witness');
+        assert.equal(payload.parameters.clusterWitnessStorageAccountName.value, '');
+        await arm.close();
+
+        await cloud.click();
+        await expect(cloud).toHaveClass(/selected/);
+        arm = await openOutput(page, '#generate-arm-btn');
+        await expect(arm.locator('#witness-storage-container')).toBeVisible();
+        await edit(arm.locator('#input-witness-storage'), 'demowitness01');
+        payload = JSON.parse(await downloadText(arm, arm.locator('#download-validate-parameters-btn')));
+        assert.equal(payload.parameters.witnessType.value, 'Cloud');
+        assert.equal(payload.parameters.clusterWitnessStorageAccountName.value, 'demowitness01');
+        await arm.close();
+
+        // 2 machines lock Cloud; moving to 3 machines restores the editable default.
+        await page.locator('#step-da3 .option-card[data-value="1"]').click();
+        const perRack = page.locator('#da-nodes-per-rack');
+        await perRack.press('Home');
+        await perRack.press('ArrowRight');
+        await expect(cloud).toHaveClass(/selected/);
+        await expect(none).toHaveClass(/disabled/);
+        await expect(page.locator('#witness-info')).toContainText('Cloud witness is required');
+        await none.click({ force: true });
+        await expect(cloud).toHaveClass(/selected/);
+        await perRack.press('ArrowRight');
+        await expect(none).toHaveClass(/selected/);
+        await expect(none).not.toHaveClass(/disabled/);
+        await cloud.click();
+        await expect(cloud).toHaveClass(/selected/);
+    });
+});
+
+test('Hyperconverged No Witness emits the template "No Witness" value', { timeout: 90000 }, async t => {
+    await visit(t, '/index.html?ui=hci-no-witness', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await loadTemplate(page, '4-Node High Performance');
+        await page.locator('#step-3-5 .option-card[data-value="NoWitness"]').click();
+        await expect(page.locator('#generate-arm-btn')).toBeEnabled();
+        const arm = await openOutput(page, '#generate-arm-btn');
+        await expect(arm.locator('#witness-storage-container')).not.toBeVisible();
+        const payload = JSON.parse(await downloadText(arm, arm.locator('#download-validate-parameters-btn')));
+        assert.equal(payload.parameters.witnessType.value, 'No Witness');
+        assert.equal(payload.parameters.clusterWitnessStorageAccountName.value, '');
+    });
+});
+
 test('Sizer Help traps both Tab directions and restores edited inputs and trigger focus', { timeout: 90000 }, async t => {
     await visit(t, '/sizer/?ui=help-focus', async page => {
         await page.getByRole('button', { name: 'Skip', exact: true }).click();

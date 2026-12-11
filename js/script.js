@@ -904,6 +904,7 @@ function getReportReadiness() {
         if (!state.disaggStorageType) missing.push('Storage Type (DA1)');
         if (!state.disaggRackCount) missing.push('Rack Count (DA3)');
         if (!state.disaggNodesPerRack) missing.push('Nodes Per Rack (DA3)');
+        if (!state.witnessType) missing.push('Cloud Witness Type');
         // DA8: Port count + NIC configuration
         if (!state.disaggPortCount) missing.push('Network Port Count (DA8)');
         if (!state.disaggNicConfigConfirmed) missing.push('Network Adapter Configuration (DA8)');
@@ -1693,7 +1694,7 @@ function getArmReadiness() {
     } catch (e) {
         placeholders.push('Physical node names + IPs');
     }
-    if (state.nodes === '2') placeholders.push('Cloud witness storage account name');
+    if (state.witnessType === 'Cloud') placeholders.push('Cloud witness storage account name');
     // Default gateway is only required/used for Static IP deployments.
     if (state.ip === 'static' && !state.infraGateway) {
         placeholders.push('Default gateway');
@@ -1824,7 +1825,8 @@ function generateArmParameters() {
 
         const nodeCountRaw = parseInt(state.nodes, 10);
         const nodeCount = Number.isFinite(nodeCountRaw) && nodeCountRaw > 0 ? nodeCountRaw : 2;
-        const witnessType = state.witnessType || 'NoWitness';
+        // Quickstart templates only allow 'Cloud' or 'No Witness'; state keeps the 'NoWitness' token.
+        const witnessType = state.witnessType === 'Cloud' ? 'Cloud' : 'No Witness';
 
         // Helper to get node name from wizard settings
         const getNodeNameForArm = (index0Based) => {
@@ -2876,9 +2878,9 @@ function selectOption(category, value) {
         // user pick Express / InfraOnly / KeepStorage at Step 16.
         state.infraVolLunId = null;
         state.infraPerfLunId = null;
+        state.witnessType = null;
         if (value === 'disaggregated') {
             state.storagePoolConfiguration = 'InfraOnly';
-            state.witnessType = null;
         } else {
             state.storagePoolConfiguration = null;
         }
@@ -4036,7 +4038,7 @@ function updateUI() {
             // (create-cluster-san) auto-locks it to InfraOnly and uses its
             // infraVolLunId / infraPerfLunId inputs to capture the two SAN
             // LUN identifiers the template needs (Step 16 in the UI).
-            const hciOnlyIds = ['step-2', 'step-3', 'step-3-5', 'step-4', 'step-5', 'step-6', 'step-14'];
+            const hciOnlyIds = ['step-2', 'step-3', 'step-4', 'step-5', 'step-6', 'step-14'];
             steps.forEach(s => {
                 if (s && hciOnlyIds.includes(s.id)) {
                     s.classList.add('hidden');
@@ -6698,7 +6700,7 @@ function updateSummary() {
     }
     if (state.scale) scenarioScaleRows += renderRow('Scale', escapeHtml(formatScale(state.scale)));
     if (state.nodes) scenarioScaleRows += renderRow('Nodes', escapeHtml(state.nodes), { mono: true });
-    if (state.architecture !== 'disaggregated' && state.witnessType) scenarioScaleRows += renderRow('Cloud Witness Type', escapeHtml(state.witnessType));
+    if (state.witnessType) scenarioScaleRows += renderRow('Cloud Witness Type', escapeHtml(state.witnessType));
 
     // Rack Aware additions (Availability Zones + ToR architecture)
     let rackAwareRows = '';
@@ -8670,32 +8672,27 @@ function updateSecuritySetting(settingName, value) {
     }
 }
 
-function isWitnessTypeLocked() {
+function isWitnessTypeLocked(s = state) {
     // Rack Aware clusters must use Cloud witness
-    if (state.scale === 'rack_aware') {
+    if (s.scale === 'rack_aware') {
         return true;
     }
 
-    // 2-node clusters (Standard/Medium) must use Cloud witness
-    if (state.nodes === '2' && state.scale === 'medium') {
+    // 2-node clusters (Standard/Medium, or 2 disaggregated machines) must use Cloud witness
+    if (s.nodes === '2' && (s.scale === 'medium' || s.architecture === 'disaggregated')) {
         return true;
     }
 
     return false;
 }
 
-function updateWitnessType() {
-    const locked = isWitnessTypeLocked();
+function getDefaultWitnessType(s = state) {
+    if (isWitnessTypeLocked(s)) return 'Cloud';
+    return s.nodes ? 'NoWitness' : null;
+}
 
-    if (locked) {
-        // For locked scenarios, always set to Cloud
-        state.witnessType = 'Cloud';
-    } else if (state.nodes) {
-        // For all other node counts, default to NoWitness
-        state.witnessType = 'NoWitness';
-    } else {
-        state.witnessType = null;
-    }
+function updateWitnessType() {
+    state.witnessType = getDefaultWitnessType();
 
     updateUI();
 }
@@ -8862,9 +8859,9 @@ function parseArmTemplateToState(armTemplate) {
         }));
     }
 
-    // Witness type
+    // Witness type (templates use 'No Witness'; the Designer stores 'NoWitness')
     if (params.witnessType) {
-        result.witnessType = params.witnessType;
+        result.witnessType = params.witnessType === 'No Witness' ? 'NoWitness' : params.witnessType;
     }
 
     // Domain FQDN
@@ -9610,6 +9607,17 @@ function migrateDesignerState(candidate) {
     if (candidate.disaggStorageType === 'iscsi_4nic') {
         candidate.disaggStorageType = 'iscsi_6nic';
         migrations.push('retired 4-NIC iSCSI layout');
+    }
+    if (candidate.witnessType === 'No Witness') {
+        candidate.witnessType = 'NoWitness';
+        migrations.push('ARM-format witness type');
+    }
+    if (candidate.architecture === 'disaggregated' && !candidate.witnessType) {
+        const total = (candidate.disaggRackCount || 0) * (candidate.disaggNodesPerRack || 0);
+        if (total > 0) {
+            candidate.witnessType = getDefaultWitnessType(Object.assign({}, candidate, { nodes: String(total) }));
+            migrations.push('default witness type for disaggregated design');
+        }
     }
     if (candidate.arbReservedRangeMode !== null
         && candidate.arbReservedRangeMode !== 'new_2610_no_aks'

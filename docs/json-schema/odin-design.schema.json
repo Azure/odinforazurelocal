@@ -41,7 +41,7 @@
         "witnessType": {
           "type": ["string", "null"],
           "enum": ["Cloud", "NoWitness", null],
-          "description": "Cluster witness type."
+          "description": "Cluster witness type, for hyperconverged and disaggregated designs. Cloud is required for rack-aware clusters and 2-machine instances. ARM parameters write NoWitness as the template value \"No Witness\"."
         },
         "theme": {
           "type": ["string", "null"],

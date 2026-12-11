@@ -1935,6 +1935,14 @@
                 'new_2610_no_aks / null / null',
                 JSON.stringify({ imported: prepared.state && prepared.state.arbReservedRangeMode,
                     invalid: invalid.state && invalid.state.arbReservedRangeMode, fresh: fresh.arbReservedRangeMode }));
+            })(),
+            (() => {
+                const disagg = (racks, perRack, witnessType) => prepareDesignerImport({ state: { scenario: 'connected',
+                    architecture: 'disaggregated', disaggRackCount: racks, disaggNodesPerRack: perRack, witnessType } }).state.witnessType;
+                const results = [disagg(1, 2, null), disagg(2, 4, null), disagg(2, 4, 'Cloud'), disagg(2, 4, 'No Witness'), disagg(null, null, null)];
+                return assert(JSON.stringify(results) === JSON.stringify(['Cloud', 'NoWitness', 'Cloud', 'NoWitness', null]),
+                'Imported disaggregated designs get a witness default for their machine total (issues #315/#316)',
+                '["Cloud","NoWitness","Cloud","NoWitness",null]', JSON.stringify(results));
             })()
         ]);
 
@@ -3415,8 +3423,9 @@
                             }
                         }
                         if (win.configTemplates.find(item => item.name === name).config.architecture === 'disaggregated') {
-                            templatePageResults.push(assert(!doc.getElementById('summary-content').textContent.includes('Cloud Witness Type'),
-                                mode + ' disaggregated template excludes HCI witness summary', true, true));
+                            templatePageResults.push(assert(doc.getElementById('summary-content').textContent.includes('Cloud Witness Type')
+                                && !doc.getElementById('step-3-5').classList.contains('hidden'),
+                                mode + ' disaggregated template shows the witness step and summary (issue #316)', true, true));
                         }
                     }
                 }
@@ -3720,6 +3729,14 @@
                 };
                 const result = parseArmTemplateToState(armTemplate);
                 return assert(result.witnessType === 'Cloud', 'Extracts witness type', 'Cloud', result.witnessType);
+            })(),
+            (function() {
+                const result = parseArmTemplateToState({
+                    "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+                    parameters: { witnessType: { value: 'No Witness' } }
+                });
+                return assert(result && result.witnessType === 'NoWitness', 'Maps ARM "No Witness" to the Designer NoWitness value (issue #315)',
+                    'NoWitness', result && result.witnessType);
             })()
         ]);
 
@@ -13453,14 +13470,35 @@
             state.storagePoolConfiguration = 'InfraOnly';
             state.infraVolLunId = 'PURE1234567890ABCDEF';
             state.infraPerfLunId = 'PURE0987654321MNOPQR';
+            state.witnessType = null;
 
             try {
+                results.push(assert(getReportReadiness().missing.indexOf('Cloud Witness Type') !== -1,
+                    'Disaggregated readiness requires a witness type (issue #316)', 'Cloud Witness Type missing',
+                    getReportReadiness().missing.join(', ')));
+                state.witnessType = 'NoWitness';
                 localStorage.removeItem('azloc_arm_payload');
                 generateArmParameters();
                 var raw = localStorage.getItem('azloc_arm_payload');
                 var payload = raw ? JSON.parse(raw) : null;
                 var arm = payload && payload.parametersFile;
                 var params = arm && arm.parameters || {};
+
+                // Template allowedValues are exactly 'Cloud' and 'No Witness' (issue #315)
+                results.push(assert(params.witnessType && params.witnessType.value === 'No Witness'
+                    && params.clusterWitnessStorageAccountName && params.clusterWitnessStorageAccountName.value === '',
+                    'NoWitness emits template value "No Witness" with no storage account',
+                    'No Witness / empty', JSON.stringify([params.witnessType, params.clusterWitnessStorageAccountName])));
+                state.witnessType = 'Cloud';
+                localStorage.removeItem('azloc_arm_payload');
+                generateArmParameters();
+                var cloudPayload = JSON.parse(localStorage.getItem('azloc_arm_payload') || 'null');
+                var cloudParams = cloudPayload && cloudPayload.parametersFile && cloudPayload.parametersFile.parameters || {};
+                results.push(assert(cloudParams.witnessType && cloudParams.witnessType.value === 'Cloud'
+                    && cloudParams.clusterWitnessStorageAccountName.value === 'REPLACE_WITH_WITNESS_STORAGE_ACCOUNT'
+                    && cloudPayload.readiness.placeholders.indexOf('Cloud witness storage account name') !== -1,
+                    'Disaggregated Cloud witness emits Cloud, the storage account placeholder and a placeholder note (issue #316)',
+                    'Cloud / placeholder', JSON.stringify([cloudParams.witnessType, cloudParams.clusterWitnessStorageAccountName])));
 
                 // Template picker
                 results.push(assert(
