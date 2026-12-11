@@ -1944,6 +1944,32 @@
                 return assert(JSON.stringify(results) === JSON.stringify(['Cloud', 'Cloud', 'Cloud', 'NoWitness', 'Cloud', 'NoWitness', null]),
                 'Imported disaggregated designs get a witness default for their machine total (issues #315/#316)',
                 '["Cloud","Cloud","Cloud","NoWitness","Cloud","NoWitness",null]', JSON.stringify(results));
+            })(),
+            (() => {
+                const original = JSON.parse(JSON.stringify(state));
+                const message = 'Disconnected operations does not support two-machine deployments (DA3)';
+                try {
+                    const results = [];
+                    for (const [racks, perRack] of [[1, 2], [2, 1]]) {
+                        for (const witnessType of [null, 'NoWitness', 'Cloud']) {
+                            const imported = prepareDesignerImport({ state: { scenario: 'disconnected', clusterRole: 'workload',
+                                architecture: 'disaggregated', nodes: '8', disaggRackCount: racks, disaggNodesPerRack: perRack, witnessType } });
+                            Object.assign(state, getInitialWizardState(), imported.state);
+                            results.push(imported.ok && state.nodes === '2' && state.witnessType === witnessType
+                                && !isWitnessTypeLocked() && getDefaultWitnessType() === null
+                                && getReportReadiness().missing.includes(message) && getArmReadiness().missing.includes(message));
+                        }
+                    }
+                    state.disaggNodesPerRack = 2;
+                    state.nodes = '4';
+                    const recovered = !isUnsupportedDisconnectedDisaggTotal() && getDefaultWitnessType() === 'NoWitness'
+                        && !getReportReadiness().missing.includes(message) && !getArmReadiness().missing.includes(message);
+                    return assert(results.every(Boolean) && recovered,
+                        'Disconnected disaggregated two-machine imports block report and ARM until DA3 is corrected',
+                        'all imports blocked and corrected total accepted', JSON.stringify({ results, recovered }));
+                } finally {
+                    Object.assign(state, original);
+                }
             })()
         ]);
 

@@ -643,7 +643,7 @@ function computeWizardProgress() {
         add('Storage Type', Boolean(state.disaggStorageType));
         add('Port Count', Boolean(state.disaggPortCount));
         if (state.disaggRackCount) {
-            add('Multi-Rack', Boolean(state.disaggRackCount && state.disaggNodesPerRack));
+            add('Multi-Rack', Boolean(state.disaggRackCount && state.disaggNodesPerRack) && !isUnsupportedDisconnectedDisaggTotal());
         }
         // Storage Pool Configuration is auto-locked to InfraOnly for Disaggregated,
         // but the two SAN LUN IDs (infraVolLunId / infraPerfLunId) must be
@@ -904,6 +904,7 @@ function getReportReadiness() {
         if (!state.disaggStorageType) missing.push('Storage Type (DA1)');
         if (!state.disaggRackCount) missing.push('Rack Count (DA3)');
         if (!state.disaggNodesPerRack) missing.push('Nodes Per Rack (DA3)');
+        if (isUnsupportedDisconnectedDisaggTotal()) missing.push('Disconnected operations does not support two-machine deployments (DA3)');
         if (!state.witnessType) missing.push('Cloud Witness Type');
         // DA8: Port count + NIC configuration
         if (!state.disaggPortCount) missing.push('Network Port Count (DA8)');
@@ -3917,6 +3918,12 @@ function updateUI() {
         return;
     }
 
+    const da3Warning = document.getElementById('da3-two-machine-warning');
+    if (da3Warning) {
+        da3Warning.classList.toggle('hidden', !isUnsupportedDisconnectedDisaggTotal());
+        da3Warning.classList.toggle('visible', isUnsupportedDisconnectedDisaggTotal());
+    }
+
     const steps = [
         document.getElementById('step-cloud'),
         document.getElementById('step-local-region'),
@@ -4634,8 +4641,8 @@ function updateUI() {
     const witnessInfoBox = document.getElementById('witness-info');
     const cloudWitnessCard = cards.witnessType && cards.witnessType.Cloud;
 
-    if (!state.nodes || (state.architecture === 'disaggregated' && !(state.disaggRackCount && state.disaggNodesPerRack))) {
-        // No nodes selected yet - disable both cards
+    if (!state.nodes || isUnsupportedDisconnectedDisaggTotal() || (state.architecture === 'disaggregated' && !(state.disaggRackCount && state.disaggNodesPerRack))) {
+        // Disable both cards until a supported topology is selected
         Object.values(cards.witnessType).forEach(c => {
             if (c) {
                 c.classList.add('disabled');
@@ -4646,6 +4653,9 @@ function updateUI() {
         if (cloudWitnessCard) {
             const badge = cloudWitnessCard.querySelector('.badge-required');
             if (badge) badge.remove();
+        }
+        if (witnessInfoBox && isUnsupportedDisconnectedDisaggTotal()) {
+            witnessInfoBox.textContent = 'Disconnected operations does not support two-machine deployments. Change the DA3 machine total.';
         }
     } else if (witnessLocked) {
         // Locked to Cloud - disable NoWitness card
@@ -8678,7 +8688,13 @@ function updateSecuritySetting(settingName, value) {
     }
 }
 
+function isUnsupportedDisconnectedDisaggTotal(s = state) {
+    return s.scenario === 'disconnected' && s.architecture === 'disaggregated'
+        && Number(s.disaggRackCount) * Number(s.disaggNodesPerRack) === 2;
+}
+
 function isWitnessTypeLocked(s = state) {
+    if (isUnsupportedDisconnectedDisaggTotal(s)) return false;
     // Rack Aware clusters must use Cloud witness
     if (s.scale === 'rack_aware') {
         return true;
@@ -8693,6 +8709,7 @@ function isWitnessTypeLocked(s = state) {
 }
 
 function getDefaultWitnessType(s = state) {
+    if (isUnsupportedDisconnectedDisaggTotal(s)) return null;
     if (isWitnessTypeLocked(s)) return 'Cloud';
     return s.nodes ? 'NoWitness' : null;
 }
@@ -9622,7 +9639,7 @@ function migrateDesignerState(candidate) {
         const total = (candidate.disaggRackCount || 0) * (candidate.disaggNodesPerRack || 0);
         if (total > 0) candidate.nodes = String(total);
         const topology = Object.assign({}, candidate, { nodes: String(total) });
-        if (total > 0 && (!candidate.witnessType || (isWitnessTypeLocked(topology) && candidate.witnessType !== 'Cloud'))) {
+        if (total > 0 && !isUnsupportedDisconnectedDisaggTotal(topology) && (!candidate.witnessType || (isWitnessTypeLocked(topology) && candidate.witnessType !== 'Cloud'))) {
             candidate.witnessType = getDefaultWitnessType(topology);
             migrations.push('default witness type for disaggregated design');
         }
@@ -11499,7 +11516,7 @@ function updateBreadcrumbs() {
                 case 'step-1': isComplete = Boolean(state.scenario); break;
                 case 'step-da1': isComplete = Boolean(state.disaggStorageType); break;
                 case 'step-da2': isComplete = (state.disaggStorageType === 'fc_san') || (state.disaggBackupEnabled !== undefined && state.disaggBackupEnabled !== null); break;
-                case 'step-da3': isComplete = Boolean(state.disaggRackCount && state.disaggNodesPerRack); break;
+                case 'step-da3': isComplete = Boolean(state.disaggRackCount && state.disaggNodesPerRack) && !isUnsupportedDisconnectedDisaggTotal(); break;
                 case 'step-da4': isComplete = Boolean(state.disaggVlanConfigConfirmed); break;
                 case 'step-da5': isComplete = Boolean(state.disaggOverridesConfirmed); break;
                 case 'step-da6': isComplete = Boolean(state.disaggIpConfigConfirmed); break;
