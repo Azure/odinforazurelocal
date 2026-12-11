@@ -1115,6 +1115,25 @@ test('Government cloud transition filters ARM regions and selects the government
     });
 });
 
+test('Post-deployment connectivity changes are noted for connected designs only', { timeout: 90000 }, async t => {
+    await visit(t, '/index.html?ui=post-deployment-connectivity', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await loadTemplate(page, '2-Node Standard Cluster');
+        const note = page.locator('#post-deployment-connectivity-info');
+        await expect(note).toBeVisible();
+        await expect(note).toContainText('2610');
+        await expect(note.getByRole('link', { name: 'move from public path to private path' }))
+            .toHaveAttribute('href', /move-public-path-to-private-path/);
+        const report = await openOutput(page, '#generate-report-btn');
+        await expect(report.locator('body')).toContainText('Can be changed after deployment (preview, Azure Local 2610 or later)');
+        const markdown = await downloadText(report, report.getByRole('button', { name: 'Download Markdown', exact: false }));
+        assert.match(markdown, /- Can be changed after deployment \(preview, Azure Local 2610 or later\)/);
+        await report.close();
+        await page.locator('#step-1 .option-card[data-value="disconnected"]').click();
+        await expect(note).toBeHidden();
+    });
+});
+
 test('Offline report diagram bundle matches the source SVG assets', async () => {
     const window = {};
     vm.runInNewContext(await fs.readFile(path.resolve('report', 'diagram-assets.js'), 'utf8'), { window });

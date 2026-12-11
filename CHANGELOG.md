@@ -13,6 +13,7 @@ for the current release decision.
 ### Added
 
 - **US Gov Arizona Azure Government region (preview) ([#320](https://github.com/Azure/odinforazurelocal/issues/320))** - Azure Local 2610 adds US Gov Arizona as a preview Azure Government region. Designer Step 03, the Sizer region picker and the ARM Azure Region list now offer **US Gov Arizona** (marked Preview) alongside US Gov Virginia, mapping to the `usgovarizona` ARM location with the existing US Gov quickstart template. The Configuration Report and Markdown export list both regions; Arizona links to the general Azure Local firewall requirements because no region-specific endpoint list is published. The `localInstanceRegion` value is `us_gov_arizona`; the JSON schemas don't enumerate regions and are unchanged.
+- **Post-deployment outbound connectivity changes (preview) ([#325](https://github.com/Azure/odinforazurelocal/issues/325))** - Azure Local 2610 adds preview support for updating proxy settings, enabling Azure Arc gateway after deployment and moving from public path to private path on an existing instance. Designer Step 09 Outbound Connectivity (connected deployments only), the Outbound Connectivity Guide, the Configuration Report and the Markdown export now note that these choices can be changed after deployment, link to the Microsoft guidance, and repeat Microsoft's recommendation to choose the intended topology before deployment. This is informational only; validation, JSON schemas and ARM output are unchanged.
 
 ### Changed
 
