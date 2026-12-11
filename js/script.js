@@ -750,6 +750,7 @@ const missingSectionToStep = {
     'Storage Type': 'step-da1',
     'Port Count': 'step-da8',
     'Multi-Rack': 'step-da3',
+    'Disconnected operations does not support two-machine deployments (DA3)': 'step-da3',
     'Ports': 'step-5',
     'Storage Pool Configuration': 'step-5-5',
     'Infrastructure Volume SAN LUN ID': 'step-5-5',

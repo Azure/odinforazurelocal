@@ -1964,9 +1964,10 @@
                     state.nodes = '4';
                     const recovered = !isUnsupportedDisconnectedDisaggTotal() && getDefaultWitnessType() === 'NoWitness'
                         && !getReportReadiness().missing.includes(message) && !getArmReadiness().missing.includes(message);
-                    return assert(results.every(Boolean) && recovered,
-                        'Disconnected disaggregated two-machine imports block report and ARM until DA3 is corrected',
-                        'all imports blocked and corrected total accepted', JSON.stringify({ results, recovered }));
+                    const target = findStepForMissingItem(message);
+                    return assert(results.every(Boolean) && recovered && target === 'step-da3',
+                        'Disconnected disaggregated two-machine imports block report and ARM and link to DA3 until corrected',
+                        'all imports blocked, corrected total accepted, and target step-da3', JSON.stringify({ results, recovered, target }));
                 } finally {
                     Object.assign(state, original);
                 }
