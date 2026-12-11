@@ -1675,7 +1675,7 @@
             if (s.region === 'azure_commercial') {
                 cloudNotes.push('Azure Local supported regions for Azure Public include: East US, South Central US, West Europe, Australia East, Southeast Asia, India Central, Canada Central, Japan East.');
             } else if (s.region === 'azure_government') {
-                cloudNotes.push('Azure Local supported regions for Azure Government include: US Gov Virginia.');
+                cloudNotes.push('Azure Local supported regions for Azure Government include: US Gov Virginia and US Gov Arizona (preview).');
             }
             cloudNotes.forEach(function(n) { md.push('- ' + n); });
             md.push('');
@@ -3591,6 +3591,7 @@
             india_central: 'Central India (Commercial)',
             canada_central: 'Canada Central (Commercial)',
             japan_east: 'Japan East (Commercial)',
+            us_gov_arizona: 'US Gov Arizona (Government, Preview)',
             us_gov_virginia: 'US Gov Virginia (Government)'
         };
         return map[val] || val;
@@ -6992,7 +6993,7 @@
                 cloudNotes.push('Azure Local supported regions for Azure Public (per Microsoft) include: East US, South Central US, West Europe, Australia East, Southeast Asia, India Central, Canada Central, Japan East.');
                 cloudNotes.push('The wizard limits Azure Local region choices to that supported catalog for your cloud selection.');
             } else if (s.region === 'azure_government') {
-                cloudNotes.push('Azure Local supported regions for Azure Government (per Microsoft) include: US Gov Virginia.');
+                cloudNotes.push('Azure Local supported regions for Azure Government (per Microsoft) include: US Gov Virginia and US Gov Arizona (preview).');
                 cloudNotes.push('The wizard limits Azure Local region choices to that supported catalog for your cloud selection.');
             } else if (s.region === 'azure_china') {
                 cloudNotes.push('Azure China support is not covered by the Azure Public/Government region lists referenced in this report; consult the latest Azure Local system requirements for your sovereign cloud guidance.');
@@ -7471,7 +7472,7 @@
                 ];
             }
             if (cloud === 'azure_government') {
-                return ['us_gov_virginia'];
+                return ['us_gov_virginia', 'us_gov_arizona'];
             }
             return [];
         }
@@ -7549,7 +7550,7 @@
                 'Cloud',
                 'Azure Local region is supported for Azure Government cloud',
                 okGov,
-                'Microsoft lists supported Azure Government regions for Azure Local (for example: US Gov Virginia). The wizard limits choices to this supported catalog.',
+                'Microsoft lists supported Azure Government regions for Azure Local (US Gov Virginia and US Gov Arizona, in preview). The wizard limits choices to this supported catalog.',
                 [REF_AZLOC_SYSREQ_GOV]
             );
         }

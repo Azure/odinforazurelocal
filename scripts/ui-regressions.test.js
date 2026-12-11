@@ -1084,7 +1084,9 @@ test('Government cloud transition filters ARM regions and selects the government
         await page.getByRole('button', { name: 'Skip', exact: true }).click();
         await loadTemplate(page, '2-Node Standard Cluster');
         await page.locator('.option-card[data-value="azure_government"]').click();
-        await page.locator('.option-card[data-value="us_gov_virginia"]').click();
+        const arizona = page.locator('.option-card[data-value="us_gov_arizona"]');
+        await expect(arizona.locator('.preview-badge')).toHaveText('Preview');
+        await arizona.click();
         await page.locator('#step-2 .option-card[data-value="medium"]').click();
         await page.locator('#step-3 .node-chip').filter({ hasText: /^2$/ }).click();
         for (const selector of [
@@ -1105,10 +1107,11 @@ test('Government cloud transition filters ARM regions and selects the government
         await expect(page.locator('#generate-arm-btn')).toBeEnabled();
         const arm = await openOutput(page, '#generate-arm-btn');
         await expect(arm.locator('#input-location option[data-cloud="azure_commercial"]')).toHaveCount(0);
-        await expect(arm.locator('#input-location option[data-cloud="azure_government"]')).toHaveCount(1);
+        await expect(arm.locator('#input-location option[data-cloud="azure_government"]')).toHaveCount(2);
+        await expect(arm.locator('#input-location')).toHaveValue('usgovarizona');
         await expect(arm.locator('#deploy-template-name')).toContainText('US Gov');
         const payload = JSON.parse(await downloadText(arm, arm.locator('#download-validate-parameters-btn')));
-        assert.equal(payload.parameters.location.value, 'usgovvirginia');
+        assert.equal(payload.parameters.location.value, 'usgovarizona');
     });
 });
 

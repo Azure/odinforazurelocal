@@ -1723,6 +1723,7 @@ function toAzureLocationFromLocalInstanceRegion(value) {
         canada_central: 'canadacentral',
         japan_east: 'japaneast',
         south_central_us: 'southcentralus',
+        us_gov_arizona: 'usgovarizona',
         us_gov_virginia: 'usgovvirginia'
     };
     return map[value] || '';
@@ -4271,6 +4272,7 @@ function updateUI() {
             'canada_central': document.querySelector('[data-value="canada_central"][onclick*="localInstanceRegion"]'),
             'japan_east': document.querySelector('[data-value="japan_east"][onclick*="localInstanceRegion"]'),
             'south_central_us': document.querySelector('[data-value="south_central_us"][onclick*="localInstanceRegion"]'),
+            'us_gov_arizona': document.querySelector('[data-value="us_gov_arizona"][onclick*="localInstanceRegion"]'),
             'us_gov_virginia': document.querySelector('[data-value="us_gov_virginia"][onclick*="localInstanceRegion"]')
         },
         scale: {
@@ -9940,7 +9942,8 @@ function checkForSizerImport() {
         const regionLabels = {
             'east_us': 'East US', 'west_europe': 'West Europe', 'australia_east': 'Australia East',
             'canada_central': 'Canada Central', 'india_central': 'India Central', 'japan_east': 'Japan East',
-            'south_central_us': 'South Central US', 'southeast_asia': 'Southeast Asia', 'us_gov_virginia': 'US Gov Virginia'
+            'south_central_us': 'South Central US', 'southeast_asia': 'Southeast Asia',
+            'us_gov_arizona': 'US Gov Arizona (Preview)', 'us_gov_virginia': 'US Gov Virginia'
         };
         const regionLabel = regionLabels[selectedRegion] || selectedRegion;
 

@@ -141,6 +141,7 @@ function formatLocalInstanceRegion(r) {
         'canada_central': 'Canada Central',
         'japan_east': 'Japan East',
         'south_central_us': 'South Central US',
+        'us_gov_arizona': 'US Gov Arizona (Preview)',
         'us_gov_virginia': 'US Gov Virginia'
     };
     return map[r] || capitalize(r);

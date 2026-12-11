@@ -2333,9 +2333,10 @@
             const regionResults = [];
             for (const fixture of [
                 { cloud: 'azure_commercial', location: 'eastus', selected: 'eastus', count: 8, identity: 'LocalIdentity' },
-                { cloud: 'azure_government', location: 'usgovvirginia', selected: 'usgovvirginia', count: 1, identity: 'Local_Identity' },
+                { cloud: 'azure_government', location: 'usgovvirginia', selected: 'usgovvirginia', count: 2, identity: 'Local_Identity' },
+                { cloud: 'azure_government', location: 'usgovarizona', selected: 'usgovarizona', count: 2 },
                 { cloud: 'azure_commercial', location: 'demoregion1', selected: 'custom', count: 8 },
-                { cloud: 'azure_government', location: 'westeurope', selected: 'custom', count: 1 },
+                { cloud: 'azure_government', location: 'westeurope', selected: 'custom', count: 2 },
                 { cloud: 'azure_commercial', location: 'REPLACE_WITH_LOCATION', selected: '', count: 8, identity: 'LocalIdentity' }
             ]) {
                 const frame = document.createElement('iframe');

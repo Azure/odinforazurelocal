@@ -10,6 +10,10 @@ for the current release decision.
 
 ## [Unreleased]
 
+### Added
+
+- **US Gov Arizona Azure Government region (preview) ([#320](https://github.com/Azure/odinforazurelocal/issues/320))** - Azure Local 2610 adds US Gov Arizona as a preview Azure Government region. Designer Step 03, the Sizer region picker and the ARM Azure Region list now offer **US Gov Arizona** (marked Preview) alongside US Gov Virginia, mapping to the `usgovarizona` ARM location with the existing US Gov quickstart template. The Configuration Report and Markdown export list both regions; Arizona links to the general Azure Local firewall requirements because no region-specific endpoint list is published. The `localInstanceRegion` value is `us_gov_arizona`; the JSON schemas don't enumerate regions and are unchanged.
+
 ### Changed
 
 - **Arc Resource Bridge 1.8.0 reserved ranges ([#322](https://github.com/Azure/odinforazurelocal/issues/322))** - Align Designer validation with Azure Local 2610, where new deployments reserve only `10.96.0.0/24` for Arc Resource Bridge services. `10.96.0.0/24` and `10.244.0.0/16` remain blocked in every case. When infrastructure addresses fall in the rest of `10.96.0.0/12`, Step 15 requires a deployment choice before it can be completed: **New deployment on Azure Local 2610 or later** (AKS will not be used) allows the range; **Created before 2610, or AKS will be used** blocks it, because those clusters and AKS on Azure Local reserve `10.96.0.0/12` and AKS does not support a custom service range. DNS servers follow the same choice. The choice is not offered for disconnected deployments or designs with AKS-based Sizer workloads (AKS Arc, Foundry, Edge RAG, Video Indexer). The Configuration Report and Markdown export show separate Arc Resource Bridge and AKS checks, flag allowed `10.96.0.0/12` ranges as warnings, and link to the Azure Local reserved IP ranges guidance. Step 15 and proxy help text describe the 2610 and pre-2610 ranges. The new `arbReservedRangeMode` field is added to the Designer JSON schema; ARM output is unchanged.
