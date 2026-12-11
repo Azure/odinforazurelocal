@@ -9620,6 +9620,7 @@ function migrateDesignerState(candidate) {
     }
     if (candidate.architecture === 'disaggregated') {
         const total = (candidate.disaggRackCount || 0) * (candidate.disaggNodesPerRack || 0);
+        if (total > 0) candidate.nodes = String(total);
         const topology = Object.assign({}, candidate, { nodes: String(total) });
         if (total > 0 && (!candidate.witnessType || (isWitnessTypeLocked(topology) && candidate.witnessType !== 'Cloud'))) {
             candidate.witnessType = getDefaultWitnessType(topology);
