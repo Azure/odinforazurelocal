@@ -73,6 +73,7 @@ function selectDisaggOption(category, value) {
         state.disaggPortCount = null;
         state.disaggRackCount = null;
         state.disaggNodesPerRack = null;
+        state.witnessType = null;
         state.disaggSpineCount = null;
         // Reset port config on storage type change
         state.disaggPortConfig = {};
@@ -134,6 +135,7 @@ function selectDisaggOption(category, value) {
         state.disaggBackupEnabled = value;
         state.disaggRackCount = null;
         state.disaggNodesPerRack = null;
+        state.witnessType = null;
         // Reset adapter mapping when backup changes (vNIC mode affects port assignments)
         state.disaggAdapterMapping = {};
         state.disaggAdapterMappingConfirmed = false;
@@ -169,6 +171,7 @@ function selectDisaggOption(category, value) {
         renderDisaggNicConfig();
 
     } else if (category === 'racks') {
+        const previousNodes = state.nodes;
         state.disaggRackCount = value;
         const portMax = getMaxNodesPerRack(state.disaggStorageType, state.disaggBackupEnabled);
         const effectiveMax = Math.min(portMax, Math.floor(64 / value));
@@ -187,6 +190,7 @@ function selectDisaggOption(category, value) {
         if (valSpan) valSpan.textContent = state.disaggNodesPerRack;
 
         updateScaleSummary();
+        if (state.nodes !== previousNodes || !state.witnessType) state.witnessType = getDefaultWitnessType();
 
         // Select card visually
         document.querySelectorAll('#step-da3 .option-card[onclick*="racks"]').forEach(card => {
@@ -201,6 +205,7 @@ function selectDisaggOption(category, value) {
         renderDisaggNicConfig();
 
     } else if (category === 'nodesPerRack') {
+        const previousNodes = state.nodes;
         const portMax = getMaxNodesPerRack(state.disaggStorageType, state.disaggBackupEnabled);
         const effectiveMax = Math.min(portMax, Math.floor(64 / (state.disaggRackCount || 1)));
         state.disaggNodesPerRack = Math.min(value, effectiveMax);
@@ -209,6 +214,7 @@ function selectDisaggOption(category, value) {
         if (valSpan) valSpan.textContent = state.disaggNodesPerRack;
 
         updateScaleSummary();
+        if (state.nodes !== previousNodes || !state.witnessType) state.witnessType = getDefaultWitnessType();
     }
 
     updateUI();
