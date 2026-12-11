@@ -41,6 +41,8 @@
     });
     window.__odinGetBmcProxyGuidance = function() { return BMC_PROXY_GUIDANCE; };
 
+    const POST_DEPLOYMENT_CONNECTIVITY_NOTE = 'Can be changed after deployment (preview, Azure Local 2610 or later): you can update proxy settings, enable Azure Arc gateway, or move from public path to private path on an existing instance. Microsoft still recommends choosing the intended outbound topology before deployment.';
+
     // Firewall allow-list endpoint URLs per region (consolidated lists from GitHub)
     const FIREWALL_ENDPOINT_URLS = {
         east_us: { label: 'East US', url: 'https://github.com/Azure/AzureStack-Tools/blob/master/HCI/EastUSendpoints/eastus-hci-endpoints.md' },
@@ -1761,6 +1763,9 @@
             outboundNotes.push('TLS inspection and certificates on Azure Firewall Explicit Proxy are not supported.');
         } else if (s.outbound === 'public') {
             outboundNotes.push('Public outbound allows direct access to required endpoints (subject to firewall allow-listing).');
+        }
+        if (s.outbound === 'public' || s.outbound === 'private') {
+            outboundNotes.push(POST_DEPLOYMENT_CONNECTIVITY_NOTE);
         }
         if (outboundNotes.length) {
             outboundNotes.forEach(function(n) { md.push('- ' + n); });
@@ -7108,6 +7113,9 @@
         } else if (s.outbound === 'public') {
             outboundNotes.push('Public outbound allows direct access to required endpoints (subject to firewall allow-listing).');
             outboundNotes.push('Even with public outbound, Arc-related components still require outbound HTTPS to Microsoft endpoints; ensure your firewall policy allows the required destinations.');
+        }
+        if (s.outbound === 'public' || s.outbound === 'private') {
+            outboundNotes.push(POST_DEPLOYMENT_CONNECTIVITY_NOTE);
         }
 
         // Generate proxy bypass string when proxy is enabled

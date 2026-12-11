@@ -4074,23 +4074,25 @@ function updateUI() {
         // Outbound visibility logic (Step 7) moved later or handled here?
         const outboundConnected = document.getElementById('outbound-connected');
         const outboundDisconnected = document.getElementById('outbound-disconnected');
-        const privatePathGaInfo = document.getElementById('private-path-ga-info');
+        const connectedOutboundInfo = ['private-path-ga-info', 'post-deployment-connectivity-info']
+            .map(id => document.getElementById(id))
+            .filter(Boolean);
 
         // Disconnected scenario forces Step 7 options
         if (state.scenario === 'disconnected') {
             if (outboundConnected) outboundConnected.classList.add('hidden');
             if (outboundDisconnected) outboundDisconnected.classList.remove('hidden');
-            if (privatePathGaInfo) {
-                privatePathGaInfo.classList.add('hidden');
-                privatePathGaInfo.classList.remove('visible');
-            }
+            connectedOutboundInfo.forEach(el => {
+                el.classList.add('hidden');
+                el.classList.remove('visible');
+            });
         } else {
             if (outboundConnected) outboundConnected.classList.remove('hidden');
             if (outboundDisconnected) outboundDisconnected.classList.add('hidden');
-            if (privatePathGaInfo) {
-                privatePathGaInfo.classList.remove('hidden');
-                privatePathGaInfo.classList.add('visible');
-            }
+            connectedOutboundInfo.forEach(el => {
+                el.classList.remove('hidden');
+                el.classList.add('visible');
+            });
         }
 
         // Single-node clusters: Hide storage switched/switchless options but show ToR switch selection
