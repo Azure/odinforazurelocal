@@ -151,8 +151,9 @@ test('Sizer GA workloads retain scoped caveats through Add, Edit and Delete', { 
         const changelog = page.getByRole('dialog', { name: "What's New", exact: true });
         await expect(changelog).toContainText('Current workload availability');
         const latestRelease = changelog.locator('h4').first().locator('..');
-        await expect(latestRelease).toContainText('Version 0.23.10');
-        await expect(latestRelease).toContainText('December 3, 2026');
+        await expect(latestRelease).toContainText('Version 0.23.11');
+        await expect(latestRelease).toContainText('December 14, 2026');
+        await expect(latestRelease).toContainText('rack-aware FC SAN');
         await expect(latestRelease).not.toContainText('Unreleased');
         await expect(changelog.getByRole('link', { name: '#326', exact: true }))
             .toHaveAttribute('href', 'https://github.com/Azure/odinforazurelocal/issues/326');
@@ -547,6 +548,157 @@ test('Disaggregated Sizer handoff initializes the witness from DA3', { timeout: 
     });
 });
 
+test('Rack-aware SAN sizing transfers two equal FC zones without offering disconnected deployment', { timeout: 90000 }, async t => {
+    await visit(t, '/sizer/?ui=rack-san', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await page.locator('[data-workload-type="vm"]').click();
+        await page.locator('#modal-submit-btn').click();
+        const cluster = page.locator('#cluster-type');
+        await cluster.selectOption('disaggregated');
+        const storage = page.locator('#disagg-storage-type');
+        await storage.selectOption('iscsi_6nic');
+        await cluster.selectOption('rack-aware-san');
+        const nodes = page.locator('#node-count');
+        assert.deepEqual(await nodes.locator('option').evaluateAll(options => options.map(o => Number(o.value))), [2, 4, 6, 8, 10, 12, 14, 16]);
+        await expect(storage).toBeDisabled();
+        await expect(storage).toHaveValue('fc_san');
+        await expect(page.locator('#disagg-rack-count')).toHaveValue('2');
+        await cluster.selectOption('disaggregated');
+        await expect(storage).toBeEnabled();
+        await expect(storage).toHaveValue('iscsi_6nic');
+        await cluster.selectOption('rack-aware-san');
+        await nodes.selectOption('16');
+        await page.getByRole('button', { name: /Configure in Designer/ }).click();
+        await expect(page.locator('#connectivity-choice-overlay')).toBeHidden();
+        await page.getByRole('button', { name: 'West Europe', exact: true }).click();
+        await page.waitForURL(/from=sizer/);
+        await expect(page.locator('#da-rack-aware')).toBeChecked();
+        await expect(page.locator('#da-nodes-per-rack')).toHaveValue('8');
+        await expect(page.locator('#step-3-5 [data-value="Disk"]')).toHaveClass(/selected/);
+        await expect(page.locator('#generate-arm-btn')).toBeDisabled();
+    });
+});
+
+test('SAN portal plans validate Disk, equal FC zones and per-machine iSCSI through JSON', { timeout: 120000 }, async t => {
+    await visit(t, '/index.html?ui=san-plans', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        const reset = async () => {
+            await page.getByRole('button', { name: 'Start Over', exact: true }).click();
+            await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
+        };
+        const exportPlan = async () => {
+            await page.getByRole('button', { name: '💾 Export', exact: true }).click();
+            return JSON.parse(await downloadText(page, page.getByRole('dialog').getByRole('button', { name: 'Export JSON' })));
+        };
+        const importPlan = async plan => {
+            await page.getByRole('button', { name: '📁 Import', exact: true }).click();
+            const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByText('Import ODIN Designer Configuration').click()]);
+            await chooser.setFiles({ name: 'san.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(plan)) });
+        };
+        await reset();
+        await loadTemplate(page, '64-Node Disaggregated Storage Cluster');
+        const disk = page.locator('#step-3-5 [data-value="Disk"]');
+        const report = page.locator('#generate-report-btn');
+        const arm = page.locator('#generate-arm-btn');
+        const lun = page.locator('#disk-witness-lun-id');
+        await disk.press('Enter');
+        await expect(report).toBeDisabled();
+        await edit(lun, await page.locator('#infra-vol-lun-id').inputValue());
+        await expect(page.locator('#disk-witness-error')).toContainText('separate');
+        await edit(lun, 'DEMO-WITNESS');
+        await expect(report).toBeEnabled();
+        await expect(arm).toBeDisabled();
+        const rack = page.locator('#da-rack-aware');
+        await rack.check();
+        await expect(page.locator('#da-nodes-per-rack')).toHaveValue('8');
+        await expect(page.locator('#da-zone-plan')).toContainText('9-16');
+        for (const [width, height] of [[375, 667], [768, 1024], [1280, 900]]) {
+            await page.setViewportSize({ width, height });
+            for (let theme = 0; theme < 2; theme++) {
+                for (const control of [rack, disk, lun]) {
+                    await expect(control).toBeVisible();
+                    const box = await control.boundingBox();
+                    assert.ok(box.x >= 0 && box.x + box.width <= width + 1, `SAN control fits ${width}px`);
+                }
+                await page.locator('#theme-toggle').click();
+            }
+        }
+        await expect(page.locator('#step-3-5 [data-value="Cloud"]')).toHaveClass(/disabled/);
+        await page.locator('#da-nodes-per-rack').press('Home');
+        await expect(disk).toHaveClass(/selected/);
+        await expect(page.locator('#da3-scale-summary')).toContainText('Total: 2 machines');
+        const fc = await exportPlan();
+        assert.equal(fc.state.daRackAware, true);
+        const sizer = await openOutput(page, '#transfer-to-sizer-btn');
+        await expect(sizer.locator('#cluster-type')).toHaveValue('rack-aware-san');
+        await expect(sizer.locator('#node-count')).toHaveValue('2');
+        await sizer.close();
+        await reset();
+        await importPlan(fc);
+        await expect(rack).toBeChecked();
+        await expect(lun).toHaveValue('DEMO-WITNESS');
+        const output = await openOutput(page, '#generate-report-btn');
+        await expect(output.locator('body')).toContainText('DEMO-WITNESS');
+        await expect(output.locator('body')).toContainText('Rack-aware SAN');
+        await output.close();
+        await rack.uncheck();
+        await expect(page.locator('#step-3-5 [data-value="Cloud"]')).toHaveClass(/selected/);
+        await expect(lun).toBeHidden();
+        await expect(arm).toBeEnabled();
+        await page.locator('#step-da1 [data-value="iscsi_6nic"]').click();
+        await expect(rack).toBeHidden();
+        await page.locator('#step-da3 [data-value="2"]').click();
+        await page.locator('#da-nodes-per-rack').press('Home');
+        const auth = page.locator('#da-iscsi-auth');
+        await auth.selectOption('CHAP');
+        const plan = await exportPlan();
+        assert.equal(plan.state.daIscsiNodes.length, 2);
+        assert.equal(plan.state.diskWitnessLunId, null);
+        plan.state.disaggSubnets.iscsiA = '192.0.2.0/24';
+        plan.state.disaggSubnets.iscsiB = '198.51.100.0/24';
+        plan.state.disaggNicConfigConfirmed = true;
+        await importPlan(plan);
+        await expect(page.locator('#da-iscsi-error')).toContainText('192.0.2.0/24');
+        await expect(report).toBeDisabled();
+        await edit(page.locator('#iscsi-0-A'), '192.0.2.1');
+        await edit(page.locator('#iscsi-1-A'), '192.0.2.1');
+        await expect(page.locator('#da-iscsi-error')).toContainText('machine 2, Path A');
+        await edit(page.locator('#iscsi-1-A'), '192.0.2.2');
+        await edit(page.locator('#iscsi-0-B'), '198.51.100.1');
+        for (const invalid of ['192.0.2.3', '198.51.100.0', '198.51.100.255']) {
+            await edit(page.locator('#iscsi-1-B'), invalid);
+            await expect(page.locator('#da-iscsi-error')).toContainText('machine 2, Path B');
+        }
+        await edit(page.locator('#iscsi-1-B'), '198.51.100.2');
+        await expect(page.locator('#da-iscsi-error')).toBeEmpty();
+        await expect(report).toBeEnabled();
+        await expect(arm).toBeDisabled();
+        const iscsiReport = await openOutput(page, '#generate-report-btn');
+        await expect(iscsiReport.locator('body')).toContainText('198.51.100.2');
+        await expect(iscsiReport.locator('body')).toContainText('CHAP');
+        await iscsiReport.close();
+        const saved = await exportPlan();
+        assert.deepEqual(saved.state.daIscsiNodes[1], { ipA: '192.0.2.2', ipB: '198.51.100.2' });
+        await reset();
+        await importPlan(saved);
+        await expect(auth).toHaveValue('CHAP');
+        await expect(page.locator('#iscsi-1-B')).toHaveValue('198.51.100.2');
+        await page.setViewportSize({ width: 375, height: 667 });
+        await auth.press('Tab');
+        await expect(page.locator('#iscsi-0-A')).toBeFocused();
+        for (let theme = 0; theme < 2; theme++) {
+            assert.ok(await page.locator('#da-iscsi-plan').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+            await page.locator('#theme-toggle').click();
+        }
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await auth.selectOption('None');
+        await expect(page.locator('#iscsi-1-B')).toHaveValue('198.51.100.2');
+        await page.locator('#step-da1 [data-value="fc_san"]').click();
+        await expect(auth).toBeHidden();
+        assert.deepEqual((await exportPlan()).state.daIscsiNodes, []);
+    });
+});
+
 test('Disaggregated witness step drives valid create-cluster-san witness parameters', { timeout: 120000 }, async t => {
     await visit(t, '/index.html?ui=disaggregated-witness', async page => {
         await page.getByRole('button', { name: 'Skip', exact: true }).click();
@@ -580,7 +732,7 @@ test('Disaggregated witness step drives valid create-cluster-san witness paramet
         await perRack.press('ArrowRight');
         await expect(cloud).toHaveClass(/selected/);
         await expect(none).toHaveClass(/disabled/);
-        await expect(page.locator('#witness-info')).toContainText('Cloud witness is required');
+        await expect(page.locator('#witness-info')).toContainText('Choose Cloud or Disk witness');
         await none.click({ force: true });
         await expect(cloud).toHaveClass(/selected/);
         await perRack.press('ArrowRight');

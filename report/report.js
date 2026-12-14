@@ -1241,6 +1241,60 @@
         }
     }
 
+    function witnessLabel(s) {
+        if (s.architecture === 'disaggregated' && s.witnessType === 'Disk') return 'Disk witness';
+        if (s.witnessType === 'Cloud') return 'Cloud Witness';
+        if (s.witnessType === 'NoWitness' || s.witnessType === 'No Witness') return 'No Witness';
+        return '';
+    }
+
+    function sanDeploymentRows(s) {
+        if (s.architecture !== 'disaggregated') return [];
+        const rows = [];
+        const rackAware = getArchitectureSelections(s).rackAwareSan;
+        const iscsi = s.disaggStorageType === 'iscsi_6nic' && ['None', 'CHAP'].includes(s.daIscsiAuth);
+        const count = Math.min(64, Number(s.disaggRackCount) * Number(s.disaggNodesPerRack) || Number(s.nodes) || 0);
+        const names = Array.from({ length: count }, (_, i) =>
+            (s.nodeSettings && s.nodeSettings[i] && s.nodeSettings[i].name) || ('Node ' + (i + 1)));
+        if (rackAware) {
+            rows.push(
+                ['Rack-aware SAN (preview)', 'New deployments only. Use two local availability zones with equal counts (1–8 nodes each) and inter-rack RTT ≤ 5 ms.'],
+                ['Zone A · Rack 1', names.slice(0, count / 2).join(', ')],
+                ['Zone B · Rack 2', names.slice(count / 2).join(', ')],
+                ['Before deployment', 'Use one SAN array per zone. Configure and verify synchronous replication of every LUN before presenting it to hosts.'],
+                ['Supported replication', 'Pure ActiveCluster, Dell PowerStore Metro Volume (not PowerFlex), NetApp SnapMirror Active Sync, Hitachi GAD or HPE Peer Persistence (transparent failover).'],
+                ['Fibre Channel only', 'Verify Windows Server 2025-certified FC HBAs, redundant fabrics, zoning, LUN masking and MPIO on every node.'],
+                ['LUN planning', 'Confirm infrastructure (example: 250 GB), performance history (example: 20 GB) and workload LUN sizes.']
+            );
+        }
+        if (s.infraVolLunId) rows.push(['Infrastructure LUN ID', s.infraVolLunId]);
+        if (s.infraPerfLunId) rows.push(['Performance history LUN ID', s.infraPerfLunId]);
+        if (s.witnessType === 'Disk') {
+            rows.push(
+                ['Disk witness LUN ID', (s.diskWitnessLunId || 'Required') + ' (dedicated 1 GB LUN)'],
+                ['Azure portal · Advanced', 'Select Disk witness. After deployment, add the witness disk to the cluster and verify quorum.']
+            );
+        }
+        if (iscsi) {
+            rows.push(
+                ['Azure portal · Configuration', 'Enable iSCSI Configuration. Select the authentication type and enter both source IPs for each node.'],
+                ['iSCSI authentication', s.daIscsiAuth === 'CHAP' ? 'CHAP — enter credentials only in the portal.' : 'None'],
+                ['Source adapters', 'Use the dedicated iSCSI A/B adapters.']
+            );
+            names.forEach((name, i) => {
+                const node = (s.daIscsiNodes && s.daIscsiNodes[i]) || {};
+                rows.push([name, 'Path A: ' + (node.ipA || 'Required') + ' · Path B: ' + (node.ipB || 'Required')]);
+            });
+        }
+        if (s.witnessType === 'Disk' || iscsi) {
+            rows.push(['Deployment method', 'Use the Azure portal. ODIN cannot generate ARM for these settings with its create-cluster-san template.']);
+        }
+        if (rackAware) {
+            rows.push(['After deployment', 'Add workload LUNs as Cluster Shared Volumes, create storage paths, configure local availability zones and validate VM placement and failover.']);
+        }
+        return rows;
+    }
+
     function buildMarkdownContent(s, diagrams) {
         const md = [];
         const architectureSelections = getArchitectureSelections(s);
@@ -1286,8 +1340,15 @@
         }
         if (architectureSelections.scaleSelected) md.push('| Scale | ' + architectureSelections.scale + ' |');
         if (s.nodes) md.push('| Nodes | ' + s.nodes + ' |');
-        if (s.witnessType) md.push('| Cloud Witness | ' + (s.witnessType === 'Cloud' ? 'Cloud' : 'No Witness') + ' |');
+        if (witnessLabel(s)) md.push('| Witness | ' + witnessLabel(s) + ' |');
         md.push('');
+
+        const sanRows = sanDeploymentRows(s);
+        if (sanRows.length) {
+            md.push('## SAN Deployment', '', '| Setting | Value |', '|---------|-------|');
+            sanRows.forEach(([label, value]) => md.push('| ' + escapeMd(label) + ' | ' + escapeMd(value) + ' |'));
+            md.push('');
+        }
 
         // Sizer Hardware Configuration (only present when imported from Sizer)
         if (s.sizerHardware) {
@@ -1337,7 +1398,7 @@
                 md.push('| Future Growth | ' + hw.futureGrowth + '% |');
             }
             if (hw.clusterType) {
-                const ctLabels = { 'single': 'Single Node', 'standard': 'Standard Cluster', 'rack-aware': 'Rack Aware Cluster' };
+                const ctLabels = { 'single': 'Single Node', 'standard': 'Standard Cluster', 'rack-aware': 'Rack Aware Cluster', 'rack-aware-san': 'Rack-aware SAN (preview)' };
                 md.push('| Cluster Type | ' + (ctLabels[hw.clusterType] || hw.clusterType) + ' |');
             }
             if (hw.workloadSummary) {
@@ -7400,6 +7461,7 @@
             const rackCount = parseInt(s.disaggRackCount, 10);
             const nodesPerRack = parseInt(s.disaggNodesPerRack, 10);
             const hasTopology = !isNaN(rackCount) && rackCount > 0 && !isNaN(nodesPerRack) && nodesPerRack > 0;
+            const rackAwareSan = s.disaggStorageType === 'fc_san' && s.daRackAware === true;
             const storageLabels = {
                 fc_san: 'FC SAN',
                 iscsi_4nic: 'iSCSI 4-NIC',
@@ -7408,7 +7470,8 @@
 
             return {
                 scaleSelected: hasTopology,
-                scale: hasTopology ? rackCount + ' racks × ' + nodesPerRack + ' nodes per rack' : '-',
+                rackAwareSan,
+                scale: hasTopology ? (rackAwareSan ? 'Rack-aware SAN (preview): ' : '') + rackCount + ' racks × ' + nodesPerRack + ' nodes per rack' : '-',
                 storageSelected: !!s.disaggStorageType,
                 storage: storageLabels[s.disaggStorageType] || '-',
                 portsSelected: !!s.disaggPortCount,
@@ -8038,9 +8101,11 @@
             if (s.region) scenarioScaleRows += row('Azure Cloud', formatCloud(s.region));
             if (s.localInstanceRegion) scenarioScaleRows += row('Azure Local Instance Region', formatLocalInstanceRegion(s.localInstanceRegion));
         }
-        if (s.scale) scenarioScaleRows += row('Scale', formatScale(s.scale));
+        const architectureSelections = getArchitectureSelections(s);
+        if (architectureSelections.scaleSelected) scenarioScaleRows += row('Scale', architectureSelections.scale);
         if (s.nodes) scenarioScaleRows += row('Nodes', s.nodes, true);
-        if (s.witnessType) scenarioScaleRows += row('Cloud Witness', s.witnessType === 'Cloud' ? 'Cloud' : 'No Witness');
+        if (witnessLabel(s)) scenarioScaleRows += row('Witness', witnessLabel(s));
+        const sanRows = sanDeploymentRows(s).map(([label, value]) => row(label, value)).join('');
 
         // Step 06–08: Host Networking
         let hostNetworkingRows = '';
@@ -8262,7 +8327,7 @@
                 sizerHardwareRows += row('Future Growth', hw.futureGrowth + '%');
             }
             if (hw.clusterType) {
-                const ctLabels = { 'single': 'Single Node', 'standard': 'Standard Cluster', 'rack-aware': 'Rack Aware Cluster' };
+                const ctLabels = { 'single': 'Single Node', 'standard': 'Standard Cluster', 'rack-aware': 'Rack Aware Cluster', 'rack-aware-san': 'Rack-aware SAN (preview)' };
                 sizerHardwareRows += row('Cluster Type', ctLabels[hw.clusterType] || hw.clusterType);
             }
             if (hw.workloadSummary) {
@@ -8513,6 +8578,7 @@
             : '';
 
         return section('Scenario & Scale', 'summary-section-title--infra', scenarioScaleRows, 'scenario-scale')
+            + section('SAN Deployment', 'summary-section-title--infra', sanRows, 'san-deployment')
             + section('Hardware Configuration (from Sizer)', 'summary-section-title--infra', sizerHardwareRows, 'sizer-hardware')
             + sectionWithExtra('S2D Calculation | Supported Maximum Volume Size', 'summary-section-title--infra', sizerS2dRows, sizerS2dExtra, 'sizer-s2d-calculation')
             + sectionWithExtra('Sizing Notes & Recommendations (from Sizer)', 'summary-section-title--infra', '', sizerSizingNotesHtml, 'sizer-sizing-notes')
@@ -8577,6 +8643,7 @@
                 if (s.architecture === 'disaggregated' && typeof generateDisaggregatedRackSvg === 'function') {
                     // Disaggregated: use dynamic Clos topology diagram
                     svgStr = generateDisaggregatedRackSvg({
+                        rackAware: getArchitectureSelections(s).rackAwareSan,
                         storageType: s.disaggStorageType || 'fc_san',
                         backupEnabled: s.disaggBackupEnabled || false,
                         rackCount: parseInt(s.disaggRackCount, 10) || 4,
@@ -8639,6 +8706,7 @@
                         let drawioXml;
                         if (s.architecture === 'disaggregated' && typeof generateDisaggregatedRackDrawio === 'function') {
                             drawioXml = generateDisaggregatedRackDrawio({
+                                rackAware: getArchitectureSelections(s).rackAwareSan,
                                 storageType: s.disaggStorageType || 'fc_san',
                                 backupEnabled: s.disaggBackupEnabled || false,
                                 rackCount: parseInt(s.disaggRackCount, 10) || 4,

@@ -14,6 +14,7 @@
  * vendored library version drift) without parsing the OOXML.
  */
 const path = require('path');
+const assert = require('node:assert/strict');
 
 // Minimum payload that exercises the cover, all sections, and the closing slide.
 const SEED_PAYLOAD = {
@@ -62,6 +63,73 @@ const SEED_PAYLOAD = {
         ]
     }
 };
+
+async function checkSanReports(page, reportPath) {
+   const fc = {
+       scenario: 'connected', architecture: 'disaggregated', nodes: '4',
+       disaggStorageType: 'fc_san', disaggRackCount: 2, disaggNodesPerRack: 2,
+       disaggSpineCount: 2, disaggPortCount: 4, daRackAware: true,
+       witnessType: 'Disk', diskWitnessLunId: 'Demo-Witness-01',
+       nodeSettings: ['Demo01', 'Demo02', 'Demo03', 'Demo04'].map(name => ({ name }))
+   };
+   const iscsi = {
+       ...fc, nodes: '64', disaggRackCount: 4, disaggNodesPerRack: 16,
+       disaggStorageType: 'iscsi_6nic', disaggPortCount: 6, daRackAware: false,
+       witnessType: 'NoWitness', daIscsiAuth: 'CHAP',
+       daIscsiNodes: Array.from({ length: 64 }, (_, i) => ({ ipA: `192.0.2.${i + 1}`, ipB: `198.51.100.${i + 1}` }))
+   };
+   for (const state of [fc, iscsi, { ...iscsi, daIscsiAuth: null }]) {
+       const data = Buffer.from(JSON.stringify({ state })).toString('base64');
+       await page.goto(`file://${reportPath}?san=${state.daIscsiAuth}#data=${data}`, { waitUntil: 'networkidle0' });
+       const summary = await page.$eval('#report-summary', el => el.textContent);
+       if (!state.daRackAware && !state.daIscsiAuth) {
+           assert.doesNotMatch(summary, /Demo-Witness|iSCSI authentication|198\.51\.100\.64|Rack-aware SAN/);
+           continue;
+       }
+       const expected = state.daRackAware
+           ? ['Rack-aware SAN (preview)', 'Demo01, Demo02', 'Demo03, Demo04', 'synchronous replication', 'Demo-Witness-01', 'dedicated 1 GB', 'Disk witness']
+           : ['iSCSI Configuration', 'CHAP', 'Path A: 192.0.2.1 ', 'Path B: 198.51.100.64'];
+       expected.push('create-cluster-san');
+       for (const format of ['HTML', 'Markdown', 'Word', 'Pptx']) {
+           const text = format === 'HTML' ? summary : await page.evaluate(async format => {
+               const original = HTMLAnchorElement.prototype.click;
+               try {
+                   const blob = await new Promise((resolve, reject) => {
+                       const timer = setTimeout(() => reject(new Error(format + ' timed out')), 30000);
+                       HTMLAnchorElement.prototype.click = function() {
+                           clearTimeout(timer);
+                           resolve(fetch(this.href).then(response => response.blob()));
+                       };
+                       window['downloadReport' + format]();
+                   });
+                   const parser = new DOMParser();
+                   if (format === 'Pptx') {
+                       const zip = await window.JSZip.loadAsync(blob);
+                       const slides = await Promise.all(zip.file(/^ppt\/slides\/slide\d+\.xml$/).map(async file => {
+                           const xml = parser.parseFromString(await file.async('string'), 'application/xml');
+                           if (xml.querySelector('parsererror')) throw new Error('Invalid ' + file.name);
+                           return xml.documentElement.textContent;
+                       }));
+                       return slides.join('\n');
+                   }
+                   const raw = await blob.text();
+                   return format === 'Word' ? parser.parseFromString(raw, 'text/html').body.textContent : raw;
+               } finally {
+                   HTMLAnchorElement.prototype.click = original;
+               }
+           }, format);
+           for (const term of expected) assert.ok(text.includes(term), `${format} missing ${term}`);
+           if (!state.daRackAware) assert.ok(!text.includes(fc.diskWitnessLunId), `Stale witness in ${format}`);
+       }
+       if (state.daRackAware) {
+           const rack = await page.$eval('#rack-diagram-container svg', svg => svg.textContent);
+           for (const term of ['SAN Array A — Zone A', 'SAN Array B — Zone B', 'Synchronous replication']) {
+               assert.ok(rack.includes(term), `Rack diagram missing ${term}`);
+           }
+       }
+       console.log(`SAN report and exports: ${state.disaggStorageType} OK`);
+   }
+}
 
 (async () => {
     let browser;
@@ -304,6 +372,7 @@ const SEED_PAYLOAD = {
         }
 
         console.log(`PPTX smoke test: OK — ${result.filename}, ${(result.size / 1024).toFixed(1)} KB, magic ${result.headHex}`);
+        await checkSanReports(page, reportPath);
         await browser.close();
         process.exit(0);
     } catch (err) {

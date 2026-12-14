@@ -759,7 +759,7 @@
                 const logo = branding.querySelector('img');
                 const button = branding.querySelector('button');
                 return assert(
-                    globalThis.ODIN_VERSION === '0.23.10'
+                    globalThis.ODIN_VERSION === '0.23.11'
                         && WIZARD_VERSION === globalThis.ODIN_VERSION
                         && logo.getAttribute('src') === '../images/odin-logo.png'
                         && brandings[1].querySelector('img').getAttribute('src') === 'images/odin-logo.png'
@@ -1156,6 +1156,20 @@
                 return assert(valid,
                     'v0.14.54 Hyperconverged export migrates to the current Connected/HCI shape without mutating live state',
                     true, valid);
+            })(),
+            (function() {
+                const san = {
+                    scenario: 'connected', architecture: 'disaggregated', daRackAware: true,
+                    disaggStorageType: 'fc_san', disaggRackCount: 2, disaggNodesPerRack: 8,
+                    witnessType: 'Cloud', daIscsiAuth: 'CHAP', daIscsiNodes: [{ ipA: '192.0.2.1' }]
+                };
+                const imported = prepareDesignerImport({ state: san });
+                const invalid = [{ disaggStorageType: 'iscsi_6nic' }, { disaggRackCount: 3 }, { disaggNodesPerRack: 9 }];
+                return assert(imported.ok && imported.state.witnessType === 'Disk' && imported.state.nodes === '16'
+                    && !imported.state.daIscsiAuth && !imported.state.daIscsiNodes.length
+                    && invalid.every(change => !prepareDesignerImport({ state: { ...san, ...change } }).ok),
+                    'Rack-aware SAN import requires two equal FC zones, forces Disk and removes stale iSCSI plans',
+                    true, imported.ok);
             })(),
             (function() {
                 const before = JSON.stringify(state);
@@ -4481,6 +4495,7 @@
                     'disaggVrfMode',
                     'disaggSubnets',
                     'disaggIscsiTargets',
+                    'diskWitnessLunId', 'daRackAware', 'daIscsiAuth', 'daIscsiNodes',
                     'disaggQosCustomized',
                     'disaggPortSpeeds',
                     'disaggIntentMapping',
@@ -4549,6 +4564,7 @@
                     'architecture', 'disaggStorageType', 'disaggBackupEnabled', 'disaggPortCount', 'disaggRackCount',
                     'disaggNodesPerRack', 'disaggSpineCount', 'disaggVlans', 'disaggVnis',
                     'disaggVrfName', 'disaggVrfMode', 'disaggSubnets', 'disaggIscsiTargets', 'disaggQosCustomized',
+                    'diskWitnessLunId', 'daRackAware', 'daIscsiAuth', 'daIscsiNodes',
                     'disaggPortSpeeds', 'disaggIntentMapping', 'disaggClusterPortMapping',
                     'disaggNicNames', 'disaggNicNamesConfirmed', 'disaggNicConfigConfirmed',
                     'disaggPortConfig', 'disaggPortConfigConfirmed',
@@ -7553,6 +7569,51 @@
                     `hyperconverged=${shownForHyperconverged}, disaggregated=${hiddenForDisaggregated}`);
             })()
         ]);
+
+        testSuite('Rack-Aware SAN: balanced FC racks (#318)', 'sizer.js', (() => {
+            const fixture = document.createElement('div');
+            fixture.hidden = true;
+            fixture.innerHTML = '<input id="cluster-type" value="rack-aware-san">'
+                + '<input id="disagg-rack-count" value="5"><input id="disagg-storage-type" value="iscsi_6nic">'
+                + '<select id="node-count"><option>15</option></select><select id="resiliency"></select>'
+                + '<div id="hadr-tip"><span></span></div><input id="storage-config">'
+                + '<div id="region-picker-modal"></div><div id="region-modal-overlay"></div>';
+            document.body.prepend(fixture);
+            try {
+                const racks = fixture.querySelector('#disagg-rack-count');
+                const storage = fixture.querySelector('#disagg-storage-type');
+                const nodes = fixture.querySelector('#node-count');
+                updateNodeOptionsForClusterType();
+                updateDisaggregatedUI(true);
+                updateResiliencyOptions();
+                const options = Array.from(nodes.options, o => o.value).join(',');
+                const results = [
+                    assert(options === '2,4,6,8,10,12,14,16' && nodes.value === '16',
+                        'Balance an odd selection across two racks', '2 through 16, even', options),
+                    assert(racks.disabled && racks.value === '2' && storage.disabled && storage.value === 'fc_san',
+                        'Replace incompatible SAN settings and lock both controls', '2 fc_san', racks.value + ' ' + storage.value),
+                    assert(fixture.querySelector('#resiliency').value === 'external' && fixture.querySelector('#hadr-tip').textContent.includes('Disk witness'),
+                        'Use external resiliency and Disk witness guidance', true, fixture.textContent),
+                    assert(snapToAvailableNodeCount(9) === 10 && snapToAvailableNodeCount(17) === 16 && getMaxNodeCap() === 16,
+                        'Round recommendations up to a valid pair, capped at 16', '10,16', [snapToAvailableNodeCount(9), snapToAvailableNodeCount(17)]),
+                    assert(mapSizerToDesignerScale('rack-aware-san') === 'medium',
+                        'Handoff uses disaggregated scale, not HCI rack-aware', 'medium', mapSizerToDesignerScale('rack-aware-san'))
+                ];
+                window._sizerConnectivityChoice = 'disconnected';
+                configureInDesigner();
+                results.push(assert(fixture.querySelector('#region-picker-modal').classList.contains('active')
+                    && !document.getElementById('connectivity-choice-overlay') && window._sizerConnectivityChoice === 'connected',
+                'Rack-Aware SAN skips disconnected choice and opens the connected region picker', 'connected', window._sizerConnectivityChoice));
+                fixture.querySelector('#cluster-type').value = 'disaggregated';
+                updateDisaggregatedUI(true);
+                results.push(assert(!racks.disabled && !storage.disabled,
+                    'Unlock standard SAN controls when leaving rack-aware SAN', true, !racks.disabled && !storage.disabled));
+                return results;
+            } finally {
+                delete window._sizerConnectivityChoice;
+                fixture.remove();
+            }
+        })());
 
         testSuite('Rack-aware: resiliency options', 'sizer.js', [
             (() => {

@@ -52,7 +52,7 @@ For general questions about using ODIN, please open a [Discussion](https://githu
 
 ### Application release numbering
 
-The workload availability and ARB headroom release uses `0.23.10`. This is a
+The SAN planning release uses `0.23.11`. This is a
 one-release decision, not a commitment to legacy numbering or CalVer for the
 next release. Agree the next version with maintainers before stamping it.
 Preserve all published version strings.

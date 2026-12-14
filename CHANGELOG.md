@@ -8,9 +8,13 @@ for the current release decision.
 
 ---
 
-## [Unreleased]
+## [0.23.11] - 2026-12-14
 
 ### Added
+
+- **Disk witness (#317)** - Plan a dedicated 1 GB SAN LUN in Step 16. Two-machine connected SAN can use Cloud or Disk. The ODIN `create-cluster-san` path cannot express Disk or per-node iSCSI, so these designs use the portal instead of generating misleading ARM parameters.
+- **Rack-aware SAN (preview, #318)** - Size and design two equal FC zones with 1-8 machines each, synchronous replication and mandatory Disk witness. The report covers prerequisites and post-deployment steps.
+- **Per-node iSCSI (#319)** - Optionally record None or CHAP and validate each machine's Path A/B source addresses against DA8 subnets. Designer JSON and reports carry the plan, never CHAP credentials.
 
 - **US Gov Arizona Azure Government region (preview) ([#320](https://github.com/Azure/odinforazurelocal/issues/320))** - Azure Local 2610 adds US Gov Arizona as a preview Azure Government region. Designer Step 03, the Sizer region picker and the ARM Azure Region list now offer **US Gov Arizona** (marked Preview) alongside US Gov Virginia, mapping to the `usgovarizona` ARM location with the existing US Gov quickstart template. The Configuration Report and Markdown export list both regions; Arizona links to the general Azure Local firewall requirements because no region-specific endpoint list is published. The `localInstanceRegion` value is `us_gov_arizona`; the JSON schemas don't enumerate regions and are unchanged.
 - **Post-deployment outbound connectivity changes (preview) ([#325](https://github.com/Azure/odinforazurelocal/issues/325))** - Azure Local 2610 adds preview support for updating proxy settings, enabling Azure Arc gateway after deployment and moving from public path to private path on an existing instance. Designer Step 09 Outbound Connectivity (connected deployments only), the Outbound Connectivity Guide, the Configuration Report and the Markdown export now note that these choices can be changed after deployment, link to the Microsoft guidance, and repeat Microsoft's recommendation to choose the intended topology before deployment. This is informational only; validation, JSON schemas and ARM output are unchanged.

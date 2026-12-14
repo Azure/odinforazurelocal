@@ -1499,7 +1499,7 @@ function getRecommendedNodeCount(totalVcpus, totalMemoryGB, totalStorageGB, hwCo
     const computeNodes = vcpusPerNode > 0 ? Math.ceil(totalVcpusWithARB / vcpusPerNode) : 1;
     const memoryNodes = usableMemoryPerNode > 0 ? Math.ceil(totalMemoryWithARB / usableMemoryPerNode) : 1;
     // Disaggregated storage: external SAN, no S2D — skip storage node sizing
-    const isDisaggCluster = document.getElementById('cluster-type') && document.getElementById('cluster-type').value === 'disaggregated';
+    const isDisaggCluster = isSanCluster(document.getElementById('cluster-type')?.value);
     const storageNodes = (!isDisaggCluster && maxRawStoragePerNodeGB > 0) ? Math.ceil(totalRawStorageNeededGB / maxRawStoragePerNodeGB) : 0;
 
     // GPU node calculation: GPUs need N+1 for maintenance (same as compute/memory)
@@ -1555,6 +1555,10 @@ function getDisaggMaxNodesPerRack(rackCount) {
     return Math.min(16, Math.floor(64 / rc));
 }
 
+function isSanCluster(clusterType) {
+    return clusterType === 'disaggregated' || clusterType === 'rack-aware-san';
+}
+
 // Conservative auto-scale node-count options for a given cluster type.
 // - 'rack-aware': [2,4,6,8] (must stay even for balanced rack distribution)
 // - 'disaggregated': multiples of rackCount up to maxPerRack*rackCount, so the
@@ -1562,6 +1566,7 @@ function getDisaggMaxNodesPerRack(rackCount) {
 // - everything else (standard HCI): [2..16]
 function getConservativeNodeOptions(clusterType, rackCount) {
     if (clusterType === 'rack-aware') return [2, 4, 6, 8];
+    if (clusterType === 'rack-aware-san') return [2, 4, 6, 8, 10, 12, 14, 16];
     if (clusterType === 'disaggregated') {
         let rc = parseInt(rackCount, 10) || 1;
         if (rc < 1) rc = 1;
@@ -1696,7 +1701,7 @@ function snapToAvailableNodeCount(recommended) {
         const snapped = Math.ceil(recommended / rackCount) * rackCount;
         return Math.min(snapped, maxPerRack * rackCount);
     }
-    const options = clusterType === 'rack-aware' ? [2, 4, 6, 8] : [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+    const options = getConservativeNodeOptions(clusterType);
     for (const opt of options) {
         if (opt >= recommended) return opt;
     }
@@ -1879,7 +1884,7 @@ function getCacheTBPerNode(hwConfig) {
 //   Disaggregated:  max( 24 + aldo,                              ceil(0.08 × hostMemGB) )
 // Cache metadata is forced to 0 for disaggregated (no S2D) and for non-tiered configs.
 function getHostMemoryReservedGB(hwConfig, clusterType) {
-    const isDisaggregated = clusterType === 'disaggregated';
+    const isDisaggregated = isSanCluster(clusterType);
     const base = isDisaggregated ? HOST_MEM_BASE_DISAGGREGATED_GB : HOST_MEM_BASE_S2D_GB;
     const cacheMetadataGB = isDisaggregated ? 0 : Math.ceil(getCacheTBPerNode(hwConfig) * HOST_MEM_CACHE_METADATA_GB_PER_TB);
     const aldo = clusterType === 'aldo-mgmt' ? ALDO_APPLIANCE_OVERHEAD_GB : 0;
@@ -1897,7 +1902,7 @@ function getHostCpuReservedCores(hwConfig, clusterType) {
     let pct, floor;
     if (clusterType === 'aldo-mgmt') {
         pct = 0.20; floor = 2;
-    } else if (clusterType === 'disaggregated') {
+    } else if (isSanCluster(clusterType)) {
         pct = 0.10; floor = 1;
     } else {
         pct = 0.10; floor = 2;
@@ -2490,7 +2495,7 @@ function autoScaleHardware(totalVcpus, totalMemoryGB, totalStorageGB, nodeCount,
     const hostReservedCores = getHostCpuReservedCores(hwConfig, clusterTypeForOverhead);
     const effectiveNodes = nodeCount > 1 ? nodeCount - 1 : 1;
     // Disaggregated: external SAN holds the workload; internal disks are boot-only.
-    const isDisaggregated = clusterTypeForOverhead === 'disaggregated';
+    const isDisaggregated = isSanCluster(clusterTypeForOverhead);
 
     let changed = false;
 
@@ -3091,10 +3096,9 @@ function checkForDesignerImport() {
         }
 
         // Trigger cluster type change handlers to update node options, storage, etc.
-        const isDisaggImport = payload.clusterType === 'disaggregated';
         updateNodeOptionsForClusterType();
+        updateDisaggregatedUI(isSanCluster(payload.clusterType));
         updateStorageForClusterType();
-        if (isDisaggImport) updateDisaggregatedUI(true);
         updateResiliencyOptions();
         updateAldoWorkloadButtons();
 
@@ -3108,7 +3112,7 @@ function checkForDesignerImport() {
         if (payload.spineCount) {
             _designerSpineCount = parseInt(payload.spineCount, 10) || 2;
         }
-        if (payload.disaggStorageType) {
+        if (payload.disaggStorageType && payload.clusterType !== 'rack-aware-san') {
             const storageTypeSelect = document.getElementById('disagg-storage-type');
             // iSCSI 4-NIC retired in v0.22.70 — remap legacy imports to 6-NIC.
             if (storageTypeSelect) storageTypeSelect.value = payload.disaggStorageType === 'iscsi_4nic' ? 'iscsi_6nic' : payload.disaggStorageType;
@@ -3154,6 +3158,7 @@ function checkForDesignerImport() {
             'single': 'Single Machine',
             'standard': 'Hyperconverged',
             'rack-aware': 'Rack-Aware Instance',
+            'rack-aware-san': 'Rack-Aware SAN (Preview)',
             'disaggregated': 'Disaggregated Storage',
             'aldo-mgmt': 'ALDO Management Cluster'
         };
@@ -3270,9 +3275,7 @@ function resumeSizerState() {
         _designerSpineCount = parseInt(d.disaggSpineCount, 10) || 2;
     }
     updateNodeOptionsForClusterType();
-    updateStorageForClusterType();
-    if (d.clusterType === 'disaggregated') updateDisaggregatedUI(true);
-    document.getElementById('node-count').value = d.nodeCount || '3';
+    restoreSizerNodeCount(d);
     document.getElementById('future-growth').value = d.futureGrowth || '10';
     const sizeFor5YrResume = document.getElementById('size-for-5yr-growth');
     if (sizeFor5YrResume) sizeFor5YrResume.value = (d.sizeFor5YrGrowth === true) ? 'yes' : 'no';
@@ -4019,12 +4022,31 @@ function onNodeCountChange() {
     calculateRequirements();
 }
 
-// Handle cluster type change (single / standard / rack-aware / disaggregated)
+function restoreSizerNodeCount(d) {
+    updateDisaggregatedUI(isSanCluster(d.clusterType));
+    updateStorageForClusterType();
+    document.getElementById('node-count').value = d.clusterType === 'rack-aware-san'
+        ? snapToAvailableNodeCount(Number(d.nodeCount) || 2) : d.nodeCount || '3';
+}
+
+// Handle cluster type change
 function onClusterTypeChange() {
     const clusterType = document.getElementById('cluster-type').value;
     const wasAldo = workloads.some(w => w.isAldoFixed);
     const isAldo = clusterType === 'aldo-mgmt';
-    const isDisagg = clusterType === 'disaggregated';
+    const isDisagg = isSanCluster(clusterType);
+
+    // Keep manual SAN choices when switching between fixed and flexible layouts.
+    for (const id of ['disagg-rack-count', 'disagg-storage-type']) {
+        const select = document.getElementById(id);
+        if (!select) continue;
+        if (clusterType === 'rack-aware-san' && !select.disabled) {
+            select.dataset.previousSanValue = select.value;
+        } else if (clusterType !== 'rack-aware-san' && select.disabled && select.dataset.previousSanValue) {
+            select.value = select.dataset.previousSanValue;
+            delete select.dataset.previousSanValue;
+        }
+    }
 
     // Suppress auto-upgrade when user manually selects a cluster type.
     _disaggAutoUpgraded = true;
@@ -4075,7 +4097,7 @@ function onDisaggStorageTypeChange() { // eslint-disable-line no-unused-vars
 // Update legend items for disaggregated vs rack-aware
 function updateDisaggLegend() {
     const clusterType = document.getElementById('cluster-type').value;
-    const isDisagg = clusterType === 'disaggregated';
+    const isDisagg = isSanCluster(clusterType);
     const storageType = (document.getElementById('disagg-storage-type') || {}).value || 'fc_san';
     const smbEl = document.getElementById('legend-smb-trunk');
     const lagEl = document.getElementById('legend-lag');
@@ -4089,6 +4111,15 @@ function updateDisaggLegend() {
 
 // Show/hide disaggregated-specific UI and disable storage fields
 function updateDisaggregatedUI(isDisagg) {
+    const rackSan = document.getElementById('cluster-type')?.value === 'rack-aware-san';
+    const rackSelect = document.getElementById('disagg-rack-count');
+    const storageSelect = document.getElementById('disagg-storage-type');
+    if (rackSelect) rackSelect.disabled = rackSan;
+    if (storageSelect) storageSelect.disabled = rackSan;
+    const standardInfo = document.getElementById('san-connectivity-info');
+    const rackInfo = document.getElementById('rack-aware-san-info');
+    if (standardInfo) standardInfo.hidden = rackSan;
+    if (rackInfo) rackInfo.hidden = !rackSan;
     // Show/hide rack count row
     const rackRow = document.getElementById('disagg-rack-count-row');
     if (rackRow) rackRow.style.display = isDisagg ? '' : 'none';
@@ -4133,7 +4164,9 @@ function updateDisaggregatedUI(isDisagg) {
     // Update HA/DR tip for disaggregated
     const hadrTip = document.getElementById('hadr-tip');
     if (hadrTip) {
-        if (isDisagg) {
+        if (rackSan) {
+            hadrTip.querySelector('span').textContent = 'Rack-Aware SAN (Preview): two equal racks, one synchronously replicated Fibre Channel array per zone and a Disk witness. Compute headroom covers one machine, not an entire rack.';
+        } else if (isDisagg) {
             hadrTip.querySelector('span').textContent = 'Disaggregated storage: compute machines use external SAN storage (Fibre Channel or iSCSI). Storage Spaces Direct is not used. Configure up to 4 racks with up to 16 machines each (64 machines maximum).';
         } else {
             hadrTip.querySelector('span').textContent = 'Tip: For business or mission-critical workloads, it is recommended to implement two separate Azure Local instances, to enable workload HA/DR capabilities between two locations, or consider a Rack-Aware Cluster Deployment Type.';
@@ -4223,9 +4256,9 @@ function updateStorageForClusterType() {
     const clusterType = document.getElementById('cluster-type').value;
     const storageSelect = document.getElementById('storage-config');
     const calculatorLink = document.getElementById('storage-calculator-link');
-    if (calculatorLink) calculatorLink.hidden = clusterType === 'disaggregated';
+    if (calculatorLink) calculatorLink.hidden = isSanCluster(clusterType);
     if (!storageSelect) return; // Guard for test harness
-    if (clusterType === 'rack-aware' || clusterType === 'single' || clusterType === 'aldo-mgmt' || clusterType === 'disaggregated') {
+    if (clusterType === 'rack-aware' || clusterType === 'single' || clusterType === 'aldo-mgmt' || isSanCluster(clusterType)) {
         // Rack-aware, single-node, ALDO management, and disaggregated require all-flash (or external SAN)
         storageSelect.value = 'all-flash';
         storageSelect.disabled = true;
@@ -4304,18 +4337,20 @@ function updateNodeOptionsForClusterType() {
         } else {
             nodeSelect.value = 8;
         }
-    } else if (clusterType === 'disaggregated') {
-        // Disaggregated: nodes per rack, label shows "per rack".
-        // Per-rack maximum matches the Designer: min(16, floor(64 / rackCount))
-        // so total nodes stay within the 64-node cluster cap across 1–8 racks.
+    } else if (isSanCluster(clusterType)) {
         nodeSelect.disabled = false;
         const rackCountEl = document.getElementById('disagg-rack-count');
-        const rackCount = rackCountEl ? parseInt(rackCountEl.value) || 2 : 2;
-        const maxPerRack = getDisaggMaxNodesPerRack(rackCount);
-        const nodeOptions = [];
-        for (let n = 1; n <= maxPerRack; n++) nodeOptions.push(n);
-        nodeSelect.innerHTML = nodeOptions.map(function(n) {
-            const total = n * rackCount;
+        const rackSan = clusterType === 'rack-aware-san';
+        const rackCount = rackSan ? 2 : parseInt(rackCountEl?.value, 10) || 2;
+        if (rackSan) {
+            if (rackCountEl) rackCountEl.value = '2';
+            const storage = document.getElementById('disagg-storage-type');
+            if (storage) storage.value = 'fc_san';
+        }
+        const nodeOptions = getConservativeNodeOptions(clusterType, rackCount);
+        const maxPerRack = nodeOptions.length;
+        nodeSelect.innerHTML = nodeOptions.map(function(total) {
+            const n = total / rackCount;
             return '<option value="' + total + '">' + n + ' Nodes per Rack (' + total + ' total)</option>';
         }).join('');
         // Preserve closest valid value
@@ -4347,7 +4382,7 @@ function updateNodeOptionsForClusterType() {
     }
 
     // Reset node label back to default for non-disaggregated types
-    if (clusterType !== 'disaggregated') {
+    if (!isSanCluster(clusterType)) {
         const nodeLabel = document.querySelector('label[for="node-count"]');
         _setLabelText(nodeLabel, 'Number of Physical Machines');
     }
@@ -4369,7 +4404,7 @@ function updateResiliencyOptions() {
             <option value="simple">Simple (No Fault Tolerance - 1 drive)</option>
             <option value="2way">Two-way Mirror (2+ drives, single fault tolerance)</option>
         `;
-    } else if (clusterType === 'disaggregated') {
+    } else if (isSanCluster(clusterType)) {
         // Disaggregated: external SAN storage — no S2D resiliency applies
         options = `
             <option value="external">External SAN Storage (resiliency managed by SAN)</option>
@@ -6468,7 +6503,7 @@ function calculateRequirements(options) {
                     const cpuPct = availVcpus > 0 ? Math.round((totalVcpus / availVcpus) * 100) : 0;
                     const memPct = availMem > 0 ? Math.round((totalMemory / availMem) * 100) : 0;
                     // Disaggregated uses external SAN — internal storage never drives node count.
-                    const stoPct = (clusterType === 'disaggregated') ? 0 : (availStorage > 0 ? Math.round(((totalStorage / 1000) / availStorage) * 100) : 0);
+                    const stoPct = isSanCluster(clusterType) ? 0 : (availStorage > 0 ? Math.round(((totalStorage / 1000) / availStorage) * 100) : 0);
 
                     // GPU utilization check
                     const loopGpuPerNode = hwConfig.gpuCount || 0;
@@ -6565,7 +6600,7 @@ function calculateRequirements(options) {
                     const cpuPct3 = availVcpus3 > 0 ? Math.round((totalVcpus / availVcpus3) * 100) : 0;
                     const memPct3 = availMem3 > 0 ? Math.round((totalMemory / availMem3) * 100) : 0;
                     // Disaggregated uses external SAN — internal storage never drives node count.
-                    const stoPct3 = (clusterType === 'disaggregated') ? 0 : (availStorage3 > 0 ? Math.round(((totalStorage / 1000) / availStorage3) * 100) : 0);
+                    const stoPct3 = isSanCluster(clusterType) ? 0 : (availStorage3 > 0 ? Math.round(((totalStorage / 1000) / availStorage3) * 100) : 0);
                     const gpuPerNode3 = hwConfig.gpuCount || 0;
                     const availGpus3 = gpuPerNode3 * effNodes3;
                     const gpuPct3 = (totalGpus > 0 && availGpus3 > 0) ? Math.round((totalGpus / availGpus3) * 100) : 0;
@@ -6890,7 +6925,7 @@ function calculateRequirements(options) {
                             const dCpuPct = dAvailVcpus > 0 ? Math.round((totalVcpus / dAvailVcpus) * 100) : 0;
                             const dMemPct = dAvailMem > 0 ? Math.round((totalMemory / dAvailMem) * 100) : 0;
                             // Disaggregated uses external SAN — internal storage never drives node count.
-                            const dStoPct = (clusterType === 'disaggregated') ? 0 : (dAvailStorage > 0 ? Math.round(((totalStorage / 1000) / dAvailStorage) * 100) : 0);
+                            const dStoPct = isSanCluster(clusterType) ? 0 : (dAvailStorage > 0 ? Math.round(((totalStorage / 1000) / dAvailStorage) * 100) : 0);
                             const dGpuPerNode = hwConfig.gpuCount || 0;
                             const dAvailGpus = dGpuPerNode * dEffNodes;
                             const dGpuPct = (totalGpus > 0 && dAvailGpus > 0) ? Math.round((totalGpus / dAvailGpus) * 100) : 0;
@@ -7019,16 +7054,17 @@ function calculateRequirements(options) {
         const perNodeUsable = totalStorage / 1000 / nodeCount; // TB usable per node (storage accessible during drain)
 
         // Determine if disaggregated for storage display logic
-        const isDisaggPerNode = document.getElementById('cluster-type').value === 'disaggregated';
-        // SAN overhead: Infrastructure_1 plus Cluster Performance History, once per instance.
-        const sanInfraOverheadForDisplay = AZURE_LOCAL_PLATFORM_VOLUMES_GB / 1000;
+        const clusterType = document.getElementById('cluster-type').value;
+        const isDisaggregated = isSanCluster(clusterType);
+        const rackSan = clusterType === 'rack-aware-san';
+        const sanInfraOverheadForDisplay = (AZURE_LOCAL_PLATFORM_VOLUMES_GB + (rackSan ? 1 : 0)) / 1000;
         const sanTotalTB = (totalStorage / 1000) + sanInfraOverheadForDisplay;
 
         // Update total requirement cards
         document.getElementById('total-vcpus').textContent = totalVcpus;
         document.getElementById('total-memory').textContent = totalMemory + ' GB';
         // For disaggregated, include infra volume overhead in total storage display
-        const totalStorageDisplayTB = isDisaggPerNode ? sanTotalTB : (totalStorage / 1000);
+        const totalStorageDisplayTB = isDisaggregated ? sanTotalTB : (totalStorage / 1000);
         document.getElementById('total-storage').textContent = totalStorageDisplayTB.toFixed(2) + ' TB';
         document.getElementById('total-workloads').textContent = workloads.length;
 
@@ -7111,9 +7147,13 @@ function calculateRequirements(options) {
         const perNodeUsableSection = document.getElementById('per-node-usable-section');
         const storageTitle = document.getElementById('storage-requirements-title');
         const storageNote = document.getElementById('storage-requirements-note');
-        if (isDisaggPerNode) {
+        if (isDisaggregated) {
             if (storageTitle) storageTitle.textContent = 'SAN storage per instance:';
-            if (storageNote) storageNote.textContent = 'Required external SAN usable capacity, including workload growth and ' + AZURE_LOCAL_PLATFORM_VOLUMES_GB + ' GB of platform volumes once per instance. Not storage per compute machine.';
+            if (storageNote) {
+                storageNote.textContent = rackSan
+                    ? 'Plan this usable capacity on each synchronously replicated array. Includes workload growth, 276 GB of platform volumes and a 1 GB Disk witness.'
+                    : 'Required external SAN usable capacity, including workload growth and ' + AZURE_LOCAL_PLATFORM_VOLUMES_GB + ' GB of platform volumes once per instance. Not storage per compute machine.';
+            }
             if (perNodeStorageLabel) perNodeStorageLabel.textContent = 'Required SAN usable storage (total)';
             document.getElementById('per-node-storage').textContent = sanTotalTB.toFixed(2) + ' TB';
             if (perNodeUsableSection) perNodeUsableSection.style.display = 'none';
@@ -7137,7 +7177,6 @@ function calculateRequirements(options) {
 
         // --- Capacity bars from hardware config ---
         // Physical Nodes bar
-        const clusterType = document.getElementById('cluster-type').value;
         let MAX_NODES;
         if (clusterType === 'disaggregated') {
             MAX_NODES = 64; // Always show max 64 for disaggregated (4 racks × 16 nodes)
@@ -7155,13 +7194,12 @@ function calculateRequirements(options) {
         document.getElementById('nodes-fill').style.width = nodesPercent + '%';
         const nodesBarLabel = document.getElementById('nodes-bar-label');
         if (nodesBarLabel) {
-            if (clusterType === 'disaggregated') {
+            if (isDisaggregated) {
                 nodesBarLabel.textContent = 'Azure Local disaggregated instance size';
             } else {
                 nodesBarLabel.textContent = 'Azure Local hyperconverged instance size';
             }
         }
-        const isDisaggregated = clusterType === 'disaggregated';
         const storageLabelEl = document.getElementById('total-storage-label');
         if (storageLabelEl) {
             storageLabelEl.textContent = isDisaggregated ? 'Storage (SAN usable) required:' : 'Storage (usable) required:';
@@ -7360,7 +7398,7 @@ function updatePowerRackEstimates(nodeCount, hwConfig) {
     let infraPowerNote = '';
     const clusterType = document.getElementById('cluster-type').value;
     let drc, dst, spineCount, torSwitchPower, torCount, bmcSwitchPower, bmcCount, fcSwitchPower, fcCount, spineSwitchPower;
-    if (clusterType === 'disaggregated') {
+    if (isSanCluster(clusterType)) {
         drc = parseInt((document.getElementById('disagg-rack-count') || {}).value, 10) || 2;
         dst = (document.getElementById('disagg-storage-type') || {}).value || 'fc_san';
         spineCount = 2;
@@ -7403,7 +7441,7 @@ function updatePowerRackEstimates(nodeCount, hwConfig) {
     // The breakdown text appears below the value when the user clicks the
     // expand toggle (▸). Always populated; the cell stays collapsed by default.
     let rackUnitsBreakdown = '';
-    if (clusterType === 'disaggregated') {
+    if (isSanCluster(clusterType)) {
         const torPerRack = 2; // 2 × 1U leaf/ToR switches per rack
         const bmcPerRack = 1; // 1 × 1U BMC switch per rack
         const fcPerRack = (dst === 'fc_san') ? 2 : 0; // 2 × 1U FC switches per rack (FC only)
@@ -7507,7 +7545,7 @@ function updatePowerRackEstimates(nodeCount, hwConfig) {
     // Infrastructure power breakdown note
     const infraNoteEl = document.getElementById('power-infra-note');
     if (infraNoteEl) {
-        if (clusterType === 'disaggregated' && infraPowerNote) {
+        if (isSanCluster(clusterType) && infraPowerNote) {
             infraNoteEl.innerHTML = '<strong>Network infrastructure power:</strong> ' + infraPowerW.toLocaleString() + ' W (' + infraPowerNote + ') included in total.'
                 + '<br><strong>Note:</strong> SAN storage appliance power is <em>not included</em> in the estimate above \u2014 consult your SAN vendor for storage array power requirements.';
             infraNoteEl.style.display = '';
@@ -7547,7 +7585,7 @@ function updatePowerRackEstimates(nodeCount, hwConfig) {
         if (infraPowerW > 0) {
             lines.push('');
             lines.push('<strong>Network Infrastructure Power:</strong>');
-            if (clusterType === 'disaggregated') {
+            if (isSanCluster(clusterType)) {
                 lines.push('ToR/Leaf switches: ' + torCount + ' × ' + torSwitchPower + 'W = ' + (torCount * torSwitchPower).toLocaleString() + 'W');
                 lines.push('BMC switches: ' + bmcCount + ' × ' + bmcSwitchPower + 'W = ' + (bmcCount * bmcSwitchPower).toLocaleString() + 'W');
                 if (fcCount > 0) {
@@ -7569,7 +7607,7 @@ function updatePowerRackEstimates(nodeCount, hwConfig) {
         lines.push('');
         lines.push('Total wall power: <strong>' + totalW.toLocaleString() + 'W</strong>');
         lines.push('BTU/hr: ' + totalW.toLocaleString() + 'W × 3.412 = <strong>' + totalBtu.toLocaleString() + ' BTU/hr</strong>');
-        if (clusterType === 'disaggregated') {
+        if (isSanCluster(clusterType)) {
             lines.push('');
             lines.push('<strong>⚠️ Note:</strong> SAN storage appliance/array power is <em>not included</em> in the estimate above — consult your SAN vendor for storage array power requirements.');
         }
@@ -7721,7 +7759,7 @@ function updateSizingNotes(nodeCount, totalVcpus, totalMemory, totalStorage, res
         notes.push(`Storage resiliency: ${resiliencyNames[resiliency]}`);
 
         // Storage config note (skip for disaggregated — external SAN, no local S2D disks)
-        if (clusterType !== 'disaggregated' && hwConfig && hwConfig.diskConfig) {
+        if (!isSanCluster(clusterType) && hwConfig && hwConfig.diskConfig) {
             const dc = hwConfig.diskConfig;
             if (dc.isTiered) {
                 notes.push(`Storage layout: ${dc.cache.count} × ${dc.cache.type} cache + ${dc.capacity.count} × ${dc.capacity.type} capacity disks per machine`);
@@ -7793,7 +7831,7 @@ function updateSizingNotes(nodeCount, totalVcpus, totalMemory, totalStorage, res
         if (currentMemoryPercent >= 90) {
             notes.push('🚫 Memory utilization is at ' + currentMemoryPercent + '% — configurations at or above 90% are not recommended. Increase memory per machine, add machines, or reduce workloads.');
         }
-        if (clusterType !== 'disaggregated' && currentStoragePercent >= 90) {
+        if (!isSanCluster(clusterType) && currentStoragePercent >= 90) {
             notes.push('🚫 Storage utilization is at ' + currentStoragePercent + '% — configurations at or above 90% are not recommended. Add machines, increase disk count/size, or reduce workloads.');
         }
         const currentGpuPercent = parseInt(document.getElementById('gpu-percent').textContent) || 0;
@@ -7882,7 +7920,7 @@ function updateSizingNotes(nodeCount, totalVcpus, totalMemory, totalStorage, res
         }
         // Store flag for Designer button gating
         window._sizerVmExceedsNode = _vmExceedsNode;
-        if (clusterType !== 'disaggregated' && hwConfig && hwConfig.diskConfig && hwConfig.diskConfig.capacity) {
+        if (!isSanCluster(clusterType) && hwConfig && hwConfig.diskConfig && hwConfig.diskConfig.capacity) {
             const dc = hwConfig.diskConfig;
             let rawStoragePerMachineTB = (dc.capacity.count * dc.capacity.sizeGB) / 1024;
             if (dc.isTiered && dc.cache) {
@@ -7931,14 +7969,16 @@ function updateSizingNotes(nodeCount, totalVcpus, totalMemory, totalStorage, res
 
         // Azure Local platform volumes + ARB appliance note
         const arbApplianceNote = 'Azure Resource Bridge (ARB) appliance VM reserves 8 GB memory and ' + ARB_VCPU_OVERHEAD + ' vCPUs per cluster for steady-state running, and requires 8 GB of additional memory during solution updates. During the MocArb role step, a new 8 GB ARB VM is created before the existing VM is removed. Sizer reserves ' + ARB_MEMORY_OVERHEAD_GB + ' GB total ARB memory per instance to allow for this overlap.';
-        if (clusterType === 'disaggregated') {
+        if (clusterType === 'rack-aware-san') {
+            notes.push('SAN capacity includes 256 GB for Infrastructure_1, 20 GB for Cluster Performance History and a 1 GB Disk witness in addition to workload storage. Provision the full capacity on both arrays. ' + arbApplianceNote);
+        } else if (clusterType === 'disaggregated') {
             notes.push('Disaggregated SAN storage requirement includes 256 GB for the Infrastructure_1 volume and 20 GB for the Cluster Performance History volume (276 GB total, once per instance), in addition to workload storage. ' + arbApplianceNote);
         } else {
             notes.push('Infrastructure overhead: 256 GB for the Infrastructure_1 volume and 20 GB for the Cluster Performance History volume (276 GB total) have been deducted from the overall usable storage. ' + arbApplianceNote);
         }
 
         // S2D Resiliency Repair note (skip for disaggregated — no S2D)
-        if (clusterType !== 'disaggregated' && nodeCount >= 1 && hwConfig && hwConfig.diskConfig && hwConfig.diskConfig.capacity) {
+        if (!isSanCluster(clusterType) && nodeCount >= 1 && hwConfig && hwConfig.diskConfig && hwConfig.diskConfig.capacity) {
             const reservedDisks = getRepairDiskCount();
             const recommendedDisks = Math.min(nodeCount, S2D_REPAIR_MAX_RESERVED_DISKS);
             const reservedDiskSizeGB = hwConfig.diskConfig.capacity.sizeGB;
@@ -7954,7 +7994,7 @@ function updateSizingNotes(nodeCount, totalVcpus, totalMemory, totalStorage, res
         }
 
         // Disk bay consolidation note (skip for disaggregated)
-        if (clusterType !== 'disaggregated' && _diskConsolidationInfo) {
+        if (!isSanCluster(clusterType) && _diskConsolidationInfo) {
             const info = _diskConsolidationInfo;
             notes.push(`💡 Disk bay optimization: ${info.originalCount} × ${info.originalSizeTB} TB capacity disks would use ${Math.round(info.originalCount / info.maxBays * 100)}% of available disk bays (${info.maxBays} max). Auto-scaled to ${info.newCount} × ${info.newSizeTB} TB disks instead, freeing ${info.baysFreed} bay${info.baysFreed > 1 ? 's' : ''} per machine for future expansion. Note: Disk size and number can be edited, if you prefer a larger number of smaller capacity disks.`);
         }
@@ -7967,7 +8007,9 @@ function updateSizingNotes(nodeCount, totalVcpus, totalMemory, totalStorage, res
         }
 
         // Network note
-        if (clusterType === 'disaggregated') {
+        if (clusterType === 'rack-aware-san') {
+            notes.push('Network: Use Windows Server 2025-certified Fibre Channel HBAs, redundant fabrics and MPIO. Configure storage paths and local availability zones after deployment.');
+        } else if (clusterType === 'disaggregated') {
             notes.push('Network: Disaggregated deployments use a Clos leaf-spine fabric with RDMA-capable NICs (25 GbE+ recommended). Compute machines connect to external SAN storage via Fibre Channel HBAs or iSCSI over the leaf switches.');
         } else {
             notes.push('Network: Azure Local multi-machine hyperconverged instances require RDMA-capable NICs (25 GbE+ recommended). Storage traffic uses dedicated NICs for east-west storage replication bandwidth.');
@@ -8006,7 +8048,7 @@ function updateHostOverheadBreakdown(hwConfig, clusterType) {
         return;
     }
 
-    const isDisaggregated = clusterType === 'disaggregated';
+    const isDisaggregated = isSanCluster(clusterType);
     const isAldo = clusterType === 'aldo-mgmt';
     const hostMemGB = hwConfig.memoryGB || 0;
     const physicalCores = hwConfig.totalPhysicalCores || 0;
@@ -8123,7 +8165,7 @@ function updateGrowthProjection(rawVcpus, rawMemory, rawStorage, rawGpus, hwConf
 
     const vcpuRatio = getVcpuRatio();
     const clusterType = document.getElementById('cluster-type').value;
-    const isDisaggregated = clusterType === 'disaggregated';
+    const isDisaggregated = isSanCluster(clusterType);
     const hostReservedCores = getHostCpuReservedCores(hwConfig, clusterType);
     const totalVcpuCap = Math.max(hwConfig.totalPhysicalCores - hostReservedCores, 0) * effectiveNodes * vcpuRatio;
 
@@ -8270,7 +8312,7 @@ function updateMultiInstanceSummary() {
     const rackUnitText = rackUnitsEl ? rackUnitsEl.textContent : '0';
     const singleRU = parseInt(rackUnitText, 10) || 0;
     let racksPerInstance = 1;
-    if (clusterType === 'disaggregated') {
+    if (isSanCluster(clusterType)) {
         racksPerInstance = parseInt((document.getElementById('disagg-rack-count') || {}).value, 10) || 2;
     } else if (clusterType === 'rack-aware') {
         racksPerInstance = 2;
@@ -8340,7 +8382,7 @@ function updateMultiInstanceSummary() {
         +     ' style="width: 90px; padding: 4px 8px; background: var(--card-bg); border: 1px solid var(--glass-border); color: var(--text-primary); border-radius: 6px; font-size: 13px;">'
         +   '<span style="margin-left: 16px; display: inline-flex; align-items: center; gap: 6px;"><span style="text-align: right; line-height: 1.2; font-size: 12px; color: var(--text-secondary);">Total Annual Cost:<br>(estimated)</span> <strong id="multi-power-cost">\u2014</strong></span>'
         + '</div>'
-        + (clusterType === 'disaggregated'
+        + (isSanCluster(clusterType)
             ? '<div style="margin-top: 10px; padding: 8px 12px; background: rgba(234, 179, 8, 0.08); border: 1px solid rgba(234, 179, 8, 0.25); border-radius: 6px; font-size: 12px; color: var(--text-secondary); display: flex; align-items: flex-start; gap: 8px;">'
               + '<span style="color: #eab308; font-size: 14px; flex-shrink: 0;">\u26A0\uFE0F</span>'
               + '<span><strong>Note:</strong> SAN storage appliance/array power is <em>not included</em> in the estimated power consumption above \u2014 consult your SAN vendor for storage array power requirements.</span>'
@@ -8385,7 +8427,7 @@ function updateDesignerActionVisibility() {
         const computePercent = parseInt(document.getElementById('compute-percent').textContent) || 0;
         const memoryPercent = parseInt(document.getElementById('memory-percent').textContent) || 0;
         const clusterTypeForBtn = document.getElementById('cluster-type').value;
-        const storagePercent = clusterTypeForBtn === 'disaggregated' ? 0 : (parseInt(document.getElementById('storage-percent').textContent) || 0);
+        const storagePercent = isSanCluster(clusterTypeForBtn) ? 0 : (parseInt(document.getElementById('storage-percent').textContent) || 0);
         const overResources = [];
         if (computePercent >= 90) overResources.push('Compute');
         if (memoryPercent >= 90) overResources.push('Memory');
@@ -8431,7 +8473,7 @@ function updateDesignerActionVisibility() {
 function mapSizerToDesignerScale(clusterType) {
     if (clusterType === 'rack-aware') return 'rack_aware';
     if (clusterType === 'aldo-mgmt') return 'medium';
-    if (clusterType === 'disaggregated') return 'medium';
+    if (isSanCluster(clusterType)) return 'medium';
     // Both 'single' and 'standard' map to 'medium' (Hyperconverged)
     return 'medium';
 }
@@ -8563,7 +8605,7 @@ function exportSizerWord() {
     const futureGrowth = document.getElementById('future-growth').value;
     const resConfig = RESILIENCY_CONFIG[resiliency] || {};
 
-    const clusterLabels = { 'single': 'Single Machine', 'standard': 'Hyperconverged', 'rack-aware': 'Rack-Aware Instance', 'aldo-mgmt': 'ALDO Management Cluster', 'disaggregated': 'Disaggregated Storage' };
+    const clusterLabels = { 'single': 'Single Machine', 'standard': 'Hyperconverged', 'rack-aware': 'Rack-Aware Instance', 'rack-aware-san': 'Rack-Aware SAN (Preview)', 'aldo-mgmt': 'ALDO Management Cluster', 'disaggregated': 'Disaggregated Storage' };
     const storageLabels = { 'all-flash': 'All-Flash (NVMe or SSD)', 'mixed-flash': 'Mixed All-Flash (NVMe + SSD)', 'hybrid': 'Hybrid (SSD/NVMe + HDD)' };
     const growthLabels = { '0': 'None', '10': '10%', '20': '20%', '30': '30%', '50': '50%' };
 
@@ -8704,7 +8746,7 @@ function exportSizerWord() {
     html += '<p>' + escapeHtmlSizer(document.getElementById('storage-requirements-note').textContent) + '</p>';
     html += '<table class="kv-table"><tbody>';
     html += '<tr><td>' + escapeHtmlSizer(document.getElementById('per-node-storage-label').textContent) + '</td><td>' + perNodeStorage + '</td></tr>';
-    if (clusterType !== 'disaggregated') {
+    if (!isSanCluster(clusterType)) {
         html += '<tr><td>Required usable storage</td><td>' + perNodeUsable + '</td></tr>';
     }
     html += '</tbody></table>';
@@ -8789,6 +8831,12 @@ function configureInDesigner() {
             fqdnOverlay.classList.add('active');
             if (fqdnInput) fqdnInput.focus();
         }
+        return;
+    }
+
+    if (clusterType === 'rack-aware-san') {
+        delete window._aldoPendingFqdn;
+        selectConnectivity('connected');
         return;
     }
 
@@ -8976,14 +9024,17 @@ function selectRegionAndConfigure(region, cloud) {
 
     // Determine connectivity mode from user choice or ALDO type
     const isAldo = clusterType === 'aldo-mgmt';
-    const isDisconnected = isAldo || window._sizerConnectivityChoice === 'disconnected';
-    const aldoFqdn = window._aldoPendingFqdn || null;
+    const rackSan = clusterType === 'rack-aware-san';
+    const isDisconnected = isAldo || (!rackSan && window._sizerConnectivityChoice === 'disconnected');
+    const aldoFqdn = rackSan ? null : window._aldoPendingFqdn || null;
     if (isAldo || isDisconnected) {
         delete window._aldoPendingFqdn;
         delete window._sizerConnectivityChoice;
     }
 
     // Build the sizer-to-designer payload
+    const san = isSanCluster(clusterType);
+    const rackCount = san ? (parseInt(document.getElementById('disagg-rack-count')?.value, 10) || 2) : undefined;
     const sizerPayload = {
         source: 'sizer',
         timestamp: new Date().toISOString(),
@@ -8992,7 +9043,7 @@ function selectRegionAndConfigure(region, cloud) {
         // Scenario: disconnected when ALDO or user chose disconnected
         scenario: isDisconnected ? 'disconnected' : 'connected',
         // Architecture: disaggregated or hyperconverged
-        architecture: clusterType === 'disaggregated' ? 'disaggregated' : 'hyperconverged',
+        architecture: san ? 'disaggregated' : 'hyperconverged',
         // Disconnected cluster role
         clusterRole: isAldo ? 'management' : (isDisconnected ? 'workload' : undefined),
         autonomousCloudFqdn: aldoFqdn || undefined,
@@ -9004,10 +9055,12 @@ function selectRegionAndConfigure(region, cloud) {
         scale: mapSizerToDesignerScale(clusterType),
         nodes: nodeCount,
         // Disaggregated-specific fields (passed through to Designer state)
-        disaggStorageType: clusterType === 'disaggregated' ? ((document.getElementById('disagg-storage-type') || {}).value || 'fc_san') : undefined,
-        disaggRackCount: clusterType === 'disaggregated' ? (parseInt((document.getElementById('disagg-rack-count') || {}).value, 10) || 2) : undefined,
-        disaggNodesPerRack: clusterType === 'disaggregated' ? Math.ceil(parseInt(nodeCount, 10) / (parseInt((document.getElementById('disagg-rack-count') || {}).value, 10) || 2)) : undefined,
-        disaggSpineCount: clusterType === 'disaggregated' ? (_designerSpineCount || 2) : undefined,
+        daRackAware: rackSan || undefined,
+        witnessType: rackSan ? 'Disk' : undefined,
+        disaggStorageType: san ? (document.getElementById('disagg-storage-type')?.value || 'fc_san') : undefined,
+        disaggRackCount: rackCount,
+        disaggNodesPerRack: san ? Math.ceil(parseInt(nodeCount, 10) / rackCount) : undefined,
+        disaggSpineCount: san ? (_designerSpineCount || 2) : undefined,
         // Hardware details (hidden in Designer, shown in report)
         sizerHardware: {
             clusterType: clusterType,
@@ -10373,6 +10426,7 @@ function parseAndPreviewClusterJSON() { // eslint-disable-line no-unused-vars
         + '<label style="font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"><input type="radio" name="cluster-import-deploy-type" value="standard" checked onchange="validateClusterImportSelection()"> Hyperconverged</label>'
         + '<label style="font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"><input type="radio" name="cluster-import-deploy-type" value="rack-aware" onchange="validateClusterImportSelection()"> Rack-Aware Cluster</label>'
         + '<label style="font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"><input type="radio" name="cluster-import-deploy-type" value="disaggregated" onchange="validateClusterImportSelection()"> Disaggregated Storage</label>'
+        + '<label><input type="radio" name="cluster-import-deploy-type" value="rack-aware-san" onchange="validateClusterImportSelection()"> Rack-Aware SAN (Preview)</label>'
         + '<span style="font-weight: 400; color: var(--text-secondary); font-size: 11px;">(auto-switches to <strong>Single Machine</strong> if you set machines = 1)</span>'
         + '</span>';
     // Storage (S2D capacity disks per node) — not in the JSON, must be supplied by the user.
@@ -10505,7 +10559,7 @@ function validateClusterImportSelection() { // eslint-disable-line no-unused-var
     // picker is irrelevant, so grey it out (and ignore it on apply).
     const s2dRow = document.getElementById('cluster-import-s2d-row');
     if (s2dRow) {
-        const isDisagg = (deployType === 'disaggregated');
+        const isDisagg = isSanCluster(deployType);
         s2dRow.style.opacity = isDisagg ? '0.4' : '';
         s2dRow.style.pointerEvents = isDisagg ? 'none' : '';
         s2dRow.title = isDisagg ? 'External SAN storage is used — S2D capacity disks do not apply' : '';
@@ -10521,6 +10575,8 @@ function validateClusterImportSelection() { // eslint-disable-line no-unused-var
     }
     if (isNaN(nodeCount) || nodeCount < 1 || nodeCount > 16) {
         errors.push('Number of machines must be between 1 and 16.');
+    } else if (deployType === 'rack-aware-san' && !getConservativeNodeOptions(deployType).includes(nodeCount)) {
+        errors.push('Rack-Aware SAN requires an even number of machines from 2 to 16.');
     } else if (deployType === 'rack-aware' && nodeCount !== 1) {
         // 1 node is auto-switched to Single Node, so it is allowed at this
         // stage; we only block the radio's actual rack-aware case (2/4/6/8).
@@ -10581,6 +10637,10 @@ function applyClusterJSONImport() { // eslint-disable-line no-unused-vars
     // manipulation could still reach this code path.
     const preNodeInput = document.getElementById('cluster-node-count-input');
     const preNodeCount = preNodeInput ? parseInt(preNodeInput.value, 10) : NaN;
+    if (chosenDeployType === 'rack-aware-san' && !getConservativeNodeOptions(chosenDeployType).includes(preNodeCount)) {
+        showToast('Rack-Aware SAN requires an even number of machines from 2 to 16.', 'error');
+        return;
+    }
     if (chosenDeployType === 'rack-aware' && preNodeCount !== 1
         && [2, 4, 6, 8].indexOf(preNodeCount) === -1) {
         if (typeof showToast === 'function') {
@@ -10602,7 +10662,7 @@ function applyClusterJSONImport() { // eslint-disable-line no-unused-vars
 
     // Issue #235: Disaggregated Storage uses an external SAN — there are no S2D
     // capacity disks to apply, so drop any disk choices from the equation.
-    if (resolvedClusterType === 'disaggregated') {
+    if (isSanCluster(resolvedClusterType)) {
         chosenDiskCount = null;
         chosenDiskSizeTB = null;
     }
@@ -10619,6 +10679,10 @@ function applyClusterJSONImport() { // eslint-disable-line no-unused-vars
     const clusterTypeEl = document.getElementById('cluster-type');
     if (clusterTypeEl) {
         clusterTypeEl.value = resolvedClusterType;
+        if (resolvedClusterType === 'rack-aware-san' && nodeCountEl && !nodeCountEl.value) {
+            updateNodeOptionsForClusterType();
+            nodeCountEl.value = String(actualNodeCount);
+        }
         if (typeof onClusterTypeChange === 'function') {
             try { onClusterTypeChange(); } catch (e) { console.warn('onClusterTypeChange threw during import:', e); }
         }
@@ -10630,7 +10694,7 @@ function applyClusterJSONImport() { // eslint-disable-line no-unused-vars
     // to Three-way mirror. Single-node has no mirror choice (handled by the
     // cluster type itself), but we still default it sensibly.
     const resiliencyEl = document.getElementById('resiliency');
-    if (resiliencyEl && resolvedClusterType !== 'disaggregated') {
+    if (resiliencyEl && !isSanCluster(resolvedClusterType)) {
         const desiredResiliency = (actualNodeCount >= 3) ? '3way' : '2way';
         // Only assign if the option actually exists in the select (the cluster
         // type may have already constrained the available options, e.g.
@@ -10776,10 +10840,11 @@ function applyClusterJSONImport() { // eslint-disable-line no-unused-vars
     if (summary) {
         const deployTypeLabel = resolvedClusterType === 'single' ? 'Single Machine'
             : resolvedClusterType === 'rack-aware' ? 'Rack-Aware Cluster'
-                : resolvedClusterType === 'disaggregated' ? 'Disaggregated Storage'
-                    : 'Hyperconverged';
+                : resolvedClusterType === 'rack-aware-san' ? 'Rack-Aware SAN (Preview)'
+                    : resolvedClusterType === 'disaggregated' ? 'Disaggregated Storage'
+                        : 'Hyperconverged';
         let resiliencyLabel = '';
-        if (resolvedClusterType !== 'single' && resolvedClusterType !== 'disaggregated') {
+        if (resolvedClusterType !== 'single' && !isSanCluster(resolvedClusterType)) {
             resiliencyLabel = (actualNodeCount >= 3)
                 ? ' Storage resiliency set to <strong>Three-way Mirror</strong>.'
                 : ' Storage resiliency set to <strong>Two-way Mirror</strong>.';
@@ -11680,9 +11745,7 @@ function applyImportedSizerState(d) {
         _designerSpineCount = parseInt(d.disaggSpineCount, 10) || 2;
     }
     updateNodeOptionsForClusterType();
-    updateStorageForClusterType();
-    if (d.clusterType === 'disaggregated') updateDisaggregatedUI(true);
-    document.getElementById('node-count').value = d.nodeCount || '3';
+    restoreSizerNodeCount(d);
     document.getElementById('future-growth').value = d.futureGrowth || '10';
     const sizeFor5YrImport = document.getElementById('size-for-5yr-growth');
     if (sizeFor5YrImport) sizeFor5YrImport.value = (d.sizeFor5YrGrowth === true) ? 'yes' : 'no';

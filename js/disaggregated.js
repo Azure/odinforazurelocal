@@ -5,6 +5,7 @@
 
 // ── Port Budget Calculator ──────────────────────────────────────────────────
 function getMaxNodesPerRack(storageType, backupEnabled) {
+    if (state.daRackAware) return 8;
     // Cisco Nexus 93180YC-FX3: 48 × 25G ports + 6 × 100G
     // Port 49 = iBGP between leaf-A/B, Ports 51-54 = 100G spine uplinks
     // Usable 25G ports: 1-48 (grouped into three 16-port ranges; we return 16 regardless
@@ -67,7 +68,18 @@ function updateDisaggBackupCardState() {
 
 // ── DA Step Selection Handler ───────────────────────────────────
 function selectDisaggOption(category, value) {
-    if (category === 'storageType') {
+    if (category === 'rackAware') {
+        if (state.scenario !== 'connected' || state.disaggStorageType !== 'fc_san') return;
+        state.daRackAware = value;
+        state.witnessType = null;
+        selectDisaggOption('racks', 2);
+        return;
+    } else if (category === 'iscsiAuth') {
+        state.daIscsiAuth = value || null;
+    } else if (category === 'storageType') {
+        state.daRackAware = false;
+        state.daIscsiAuth = null;
+        state.disaggNicConfigConfirmed = false;
         state.disaggStorageType = value;
         state.disaggBackupEnabled = false;
         state.disaggPortCount = null;
@@ -133,9 +145,12 @@ function selectDisaggOption(category, value) {
         }
 
         state.disaggBackupEnabled = value;
-        state.disaggRackCount = null;
-        state.disaggNodesPerRack = null;
-        state.witnessType = null;
+        state.disaggNicConfigConfirmed = false;
+        if (!state.daRackAware) {
+            state.disaggRackCount = null;
+            state.disaggNodesPerRack = null;
+            state.witnessType = null;
+        }
         // Reset adapter mapping when backup changes (vNIC mode affects port assignments)
         state.disaggAdapterMapping = {};
         state.disaggAdapterMappingConfirmed = false;
@@ -171,6 +186,7 @@ function selectDisaggOption(category, value) {
         renderDisaggNicConfig();
 
     } else if (category === 'racks') {
+        if (state.daRackAware && value !== 2) return;
         const previousNodes = state.nodes;
         state.disaggRackCount = value;
         const portMax = getMaxNodesPerRack(state.disaggStorageType, state.disaggBackupEnabled);
@@ -218,7 +234,11 @@ function selectDisaggOption(category, value) {
         else if (state.nodes !== previousNodes || !state.witnessType) state.witnessType = getDefaultWitnessType();
     }
 
+    if (state.witnessType !== 'Disk') state.diskWitnessLunId = null;
+    const count = state.daIscsiAuth ? state.disaggRackCount * state.disaggNodesPerRack : 0;
+    state.daIscsiNodes = Array.from({ length: count }, (_, i) => state.daIscsiNodes[i] || { ipA: '', ipB: '' });
     updateUI();
+    saveStateToLocalStorage();
 }
 
 /**
@@ -2626,6 +2646,7 @@ function confirmDisaggOverrides() {
 
     state.disaggOverridesConfirmed = true;
     state.disaggNicConfigConfirmed = true;
+    updateUI();
     renderDisaggOverrides();
     renderDisaggHostNetworkingPreview();
     if (typeof showToast === 'function') showToast('Network configuration confirmed', 'success');
@@ -2635,6 +2656,7 @@ function confirmDisaggOverrides() {
 function editDisaggOverrides() {
     state.disaggOverridesConfirmed = false;
     state.disaggNicConfigConfirmed = false;
+    updateUI();
     renderDisaggOverrides();
     const previewEl = document.getElementById('da8-nic-layout-diagram');
     if (previewEl) previewEl.innerHTML = '';

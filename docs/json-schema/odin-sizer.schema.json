@@ -114,17 +114,26 @@
         { "required": ["clusterType"] },
         { "required": ["workloads"] }
       ],
+      "if": { "required": ["clusterType"], "properties": { "clusterType": { "const": "rack-aware-san" } } },
+      "then": {
+        "properties": {
+          "nodeCount": { "enum": [2, 4, 6, 8, 10, 12, 14, 16, "2", "4", "6", "8", "10", "12", "14", "16"] },
+          "disaggRackCount": { "enum": [2, "2"] },
+          "disaggStorageType": { "const": "fc_san" },
+          "resiliency": { "const": "external" }
+        }
+      },
       "properties": {
         "clusterType": {
           "type": ["string", "null"],
-          "enum": ["single", "standard", "rack-aware", "disaggregated", "aldo-mgmt", null],
+          "enum": ["single", "standard", "rack-aware", "disaggregated", "rack-aware-san", "aldo-mgmt", null],
           "description": "Cluster topology. 'standard' = Hyperconverged. Default 'standard'."
         },
         "clusterName": {
           "type": ["string", "null"],
           "description": "Optional cluster name (1–15 chars; letters/digits/hyphens; not all-numeric; no leading/trailing hyphen). Flows Sizer → Designer → ARM."
         },
-        "disaggRackCount": { "type": ["string", "integer", "null"], "description": "1–8. Only for clusterType 'disaggregated'." },
+        "disaggRackCount": { "type": ["string", "integer", "null"], "description": "1–8 for disaggregated; fixed at 2 for rack-aware-san (Fibre Channel and Disk witness)." },
         "disaggStorageType": {
           "type": ["string", "null"],
           "enum": ["fc_san", "iscsi_4nic", "iscsi_6nic", null]
@@ -134,7 +143,7 @@
         "nodeCountUserSet": { "type": "boolean", "description": "True if the user overrode the auto-calculated node count. Preserve on round-trip." },
         "futureGrowth": { "type": ["string", "integer", "null"], "enum": ["0", "10", "20", "30", "50", 0, 10, 20, 30, 50, null], "description": "Growth buffer percentage." },
         "sizeFor5YrGrowth": { "type": "boolean", "description": "When true, the futureGrowth percentage is compounded over 5 years (e.g. 10% → ×1.61) so hardware is sized for the full 5-year horizon rather than just Year 1. Drives getGrowthFactor() = (1 + pct/100)^5 instead of ^1. See Capacity Runway section." },
-        "resiliency": { "type": ["string", "null"], "enum": ["2way", "3way", null], "description": "Storage resiliency (two/three-way mirror)." },
+        "resiliency": { "type": ["string", "null"], "enum": ["2way", "3way", "external", null], "description": "Storage resiliency (two/three-way mirror or external SAN)." },
         "cpuManufacturer": { "type": ["string", "null"], "enum": ["intel", "amd", "intel_edge", null] },
         "cpuGeneration": { "type": ["string", "null"], "description": "CPU generation id; valid values depend on cpuManufacturer (see CPU_GENERATIONS)." },
         "cpuCores": { "type": ["string", "integer", "null"], "description": "Physical cores per socket." },
