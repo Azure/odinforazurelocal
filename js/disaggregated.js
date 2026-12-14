@@ -235,7 +235,8 @@ function selectDisaggOption(category, value) {
     }
 
     if (state.witnessType !== 'Disk') state.diskWitnessLunId = null;
-    const count = state.daIscsiAuth ? state.disaggRackCount * state.disaggNodesPerRack : 0;
+    const count = state.daIscsiAuth ? (state.disaggRackCount && state.disaggNodesPerRack
+        ? state.disaggRackCount * state.disaggNodesPerRack : state.daIscsiNodes.length) : 0;
     state.daIscsiNodes = Array.from({ length: count }, (_, i) => state.daIscsiNodes[i] || { ipA: '', ipB: '' });
     updateUI();
     saveStateToLocalStorage();
