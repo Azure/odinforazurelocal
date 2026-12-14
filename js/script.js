@@ -9958,6 +9958,7 @@ function checkForSizerImport() {
         // downstream DA2/DA3 cards visually appear unselected.
         if (payload.architecture === 'disaggregated' && typeof restoreDisaggregatedUI === 'function') {
             restoreDisaggregatedUI();
+            if (state.disaggRackCount && state.disaggNodesPerRack) updateWitnessType();
         }
 
         saveStateToLocalStorage();

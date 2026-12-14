@@ -509,6 +509,44 @@ test('Disaggregated rendered edits survive node boundaries and their inverse', {
     });
 });
 
+test('Disaggregated Sizer handoff initializes the witness from DA3', { timeout: 120000 }, async t => {
+    await visit(t, '/sizer/?ui=disaggregated-witness-handoff', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await page.locator('[data-workload-type="vm"]').click();
+        await edit(page.locator('#workload-name'), 'Demo witness handoff');
+        await page.locator('#modal-submit-btn').click();
+        await page.locator('#cluster-type').selectOption('disaggregated');
+        await page.locator('#disagg-rack-count').selectOption('1');
+        await page.locator('#node-count').selectOption('8');
+        await page.getByRole('button', { name: /Configure in Designer/ }).click();
+        await page.locator('#connectivity-choice-overlay').getByRole('button', { name: /^Connected/ }).click();
+        await page.getByRole('button', { name: 'West Europe', exact: true }).click();
+        await page.waitForURL(/from=sizer/);
+        const skip = page.getByRole('button', { name: 'Skip', exact: true });
+        if (await skip.isVisible()) await skip.click();
+        await expect(page.locator('#sizer-import-banner')).toBeVisible();
+        await expect(page.locator('#da3-scale-summary')).toContainText('Total: 8 machines');
+        const cloud = page.locator('#step-3-5 .option-card[data-value="Cloud"]');
+        const none = page.locator('#step-3-5 .option-card[data-value="NoWitness"]');
+        await expect(none).toHaveClass(/selected/);
+        await expect(none).not.toHaveClass(/disabled/);
+        await expect(cloud).not.toHaveClass(/disabled/);
+        await expect(page.locator('#summary-content')).toContainText('NoWitness');
+        await cloud.click();
+        await expect(cloud).toHaveClass(/selected/);
+        await none.click();
+        await expect(none).toHaveClass(/selected/);
+        const perRack = page.locator('#da-nodes-per-rack');
+        await perRack.press('Home');
+        await perRack.press('ArrowRight');
+        await expect(cloud).toHaveClass(/selected/);
+        await expect(none).toHaveClass(/disabled/);
+        await perRack.press('ArrowRight');
+        await expect(none).toHaveClass(/selected/);
+        await expect(cloud).not.toHaveClass(/disabled/);
+    });
+});
+
 test('Disaggregated witness step drives valid create-cluster-san witness parameters', { timeout: 120000 }, async t => {
     await visit(t, '/index.html?ui=disaggregated-witness', async page => {
         await page.getByRole('button', { name: 'Skip', exact: true }).click();
