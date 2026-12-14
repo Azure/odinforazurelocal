@@ -54,8 +54,34 @@ Limit the check to the exact public package and version under review. Use no
 secrets or write permissions, do not install or execute the package, and
 remove the workflow after verification. Stop if the values differ.
 
-This check supports review only. Keep local feed settings unchanged and mark
-local validation blocked until `npm ci` and the required checks can run.
+Integrity metadata supports review only. It does not establish that a package
+can be downloaded, installed or tested. Keep local feed settings unchanged.
+
+### Development continuity during package availability delays
+
+Before editing the manifest or lockfile, check availability of the proposed
+direct and transitive package versions. If any are unavailable locally:
+
+- Continue independent application fixes against the last validated dependency
+  graph. Keep dependency migrations in separate commits on `Release`. Do not
+  silently downgrade packages or relax security requirements.
+- Use approved CI checks where available. Record the revision and lockfile
+  tested in each environment. Results from the existing graph do not count
+  toward the proposed migration, and CI results do not replace local checks.
+- Recheck availability before resuming the migration. Once available, run
+  `npm ci` locally against the proposed lockfile and repeat the full lint,
+  regression and audit checks before marking the migration complete.
+
+Record each required check for the proposed graph as **Passed**, **Failed**,
+**Blocked** or **Not run**. Note the reason for any blocked check.
+
+| Required check | Local | CI |
+| --- | --- | --- |
+| Package availability | Not run | Not run |
+| Integrity verification | Not run | Not run |
+| Clean installation | Not run | Not run |
+| Lint and regression tests | Not run | Not run |
+| Dependency audit | Not run | Not run |
 
 ### ESLint compatibility gate
 
