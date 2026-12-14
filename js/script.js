@@ -645,6 +645,7 @@ function computeWizardProgress() {
         if (state.disaggRackCount) {
             add('Multi-Rack', Boolean(state.disaggRackCount && state.disaggNodesPerRack) && !isUnsupportedDisconnectedDisaggTotal());
         }
+        add('Cloud Witness Type', Boolean(state.witnessType) && !(state.scenario === 'disconnected' && state.witnessType === 'Cloud'));
         // Storage Pool Configuration is auto-locked to InfraOnly for Disaggregated,
         // but the two SAN LUN IDs (infraVolLunId / infraPerfLunId) must be
         // entered by the user before ARM parameters can be generated.
