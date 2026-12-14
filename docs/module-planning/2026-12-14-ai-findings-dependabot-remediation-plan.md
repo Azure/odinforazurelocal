@@ -1,307 +1,198 @@
-# AI Findings and Dependabot Remediation Plan
+# AI findings and Dependabot remediation
 
-Plan date: 2026-12-14.
+**14 December 2026 | Proposed work on `Release`**
 
-## Scope and current state
+Address nine findings across Designer, the outbound guide, Sizer and PowerPoint.
+Resolve two development-dependency alerts and consolidate three Dependabot PRs
+through [Release PR #338](https://github.com/Azure/odinforazurelocal/pull/338).
+Keep sizing formulas, JSON contracts, offline operation and unrelated report
+layouts unchanged. No application version bump is proposed.
 
-Planning only. The maintainer authorized committing and pushing this document
-on `Release`. No application fixes, release-number changes, dependency updates,
-or PR changes are authorized by this planning task.
+## Decisions before implementation
 
-The nine supplied AI findings match the current code paths:
+| Decision | Recommendation | If unresolved |
+| --- | --- | --- |
+| Node.js support | Approve narrowing the supported range only after testing the proposed ESLint dependency graph. | Retain existing support. Evaluate another maintained parent upgrade or mark the glob fix blocked. |
+| Diagram button names | Include explicit names for the dynamically created expand and download buttons alongside the visibility fix. | Verify existing accessible names and keep the CSS fix independent. |
+| HTTP response headers | Identify whether the hosting owner can deliver `X-Content-Type-Options: nosniff`. | Document the hosting limitation. Do not claim the meta removal enables protection. |
+| Native PowerPoint | Arrange a reviewer with desktop PowerPoint for visual acceptance. | Retain synthetic decks outside version control and mark native inspection blocked. |
 
-- `css/style.css`: selected option cards override the earlier keyboard-focus
-  shadow while the focus rule disables the outline.
-- `docs/outbound-connectivity/styles.css`: image actions appear only on hover;
-  the later embedded-sidebar rule overrides the mobile `height: auto`.
-- `report/pptx-export.js`: sizing notes paginate every 24 bullets regardless of
-  wrapping; other custom extractors truncate at 24 bullets, including workloads;
-  advisory runs use `B45309` on the dark presentation card.
-- `scripts/smoke-test-pptx.js`: sizing-note checks require three slides and the
-  final note, but do not verify every intermediate recommendation.
-- `sizer/index.html`: the MIME-sniffing meta element is ineffective, and all
-  three symbol-only modal close buttons lack descriptive accessible names.
+These decisions need not delay independent fixes. Do not change hosting,
+raise runtime requirements or dismiss alerts to get a passing result.
 
-`Release` already contains current `origin/main` and is seven commits ahead
-at planning time. The existing release-review hardening plan contains related
-keyboard-focus and PDF validation decisions; preserve those fixes. The completed
-AI quality fast-follow plan describes earlier, separate findings.
+## 1. Establish a baseline
 
-Two Dependabot alerts and three dependency PRs also need consolidation, following
-the existing CI tooling consolidation plan. The findings and PR states below
-were checked on 2026-12-14; refresh them before implementation.
+Refresh the branch, alerts and PR checks. Integrate `main` into `Release`
+without rebasing or force-pushing. Keep the work in focused commits on
+`Release`, with no additional release PRs.
 
-## Proposed changes
+Before changing tooling, record the revision, Node/npm versions, dependency
+tree, audit, lint, UI and PPTX smoke results. Reproduce the two PDF failures
+from [the failing Actions job](https://github.com/Azure/odinforazurelocal/actions/runs/48623802296/job/149428922538)
+on unchanged `Release`, which already includes an empty-final-slice fix.
+Compare the same cases after each tooling change. Distinguish existing failures
+from regressions; do not suppress failures or add blanket retries.
 
-### 1. Selected-card keyboard focus
+## 2. Consolidate dependencies and CI
 
-- Add a distinct focus outline that survives selection and specialized card
-  styles, using existing theme variables rather than the suggested hardcoded
-  white and blue values.
-- Preserve selection borders, checkmarks, disabled states, pointer behavior,
-  and existing ARB-specific focus behavior.
-- Verify selected and unselected cards through actual Tab navigation in light
-  and dark themes. Check outline contrast, clipping, and Enter/Space activation
-  at phone, tablet, and desktop sizes.
+Both alerts concern transitive development packages. Passing the high-severity
+audit gate alone does not verify either fix. Follow the existing
+[CI tooling policy](ci-tooling-consolidation-plan.md).
 
-### 2. Outbound guide keyboard actions and embedded layout
+| Order | Current state | Action and acceptance |
+| --- | --- | --- |
+| 1. [#330](https://github.com/Azure/odinforazurelocal/pull/330) | [Alert 52](https://github.com/Azure/odinforazurelocal/security/dependabot/52), low: HTML Validate resolves minimatch 11.0.8. | Apply the targeted npm lockfile update to 11.0.10 or a compatible patched release. Verify the nested dependency, not just the root copy. |
+| 2. [#332](https://github.com/Azure/odinforazurelocal/pull/332) | CodeQL and setup-node updates. Two PDF UI cases failed and PPTX smoke was skipped. | Review and carry over the immutable action pins without changing inputs or intended runtimes. Compare PDF results against baseline and require both full UI and PPTX jobs to finish. |
+| 3. [#339](https://github.com/Azure/odinforazurelocal/pull/339) | [Alert 53](https://github.com/Azure/odinforazurelocal/security/dependabot/53), medium: ESLint's dependency tree includes glob 7.2.3. HTML Validate already uses glob 14.0.6. | Remove the legacy path through a compatible parent upgrade. Do not force glob 14 under glob 7 consumers. This PR leaves the vulnerable nested minimatch in place, so it does not replace #330. |
 
-- Reveal image actions on `.diagram-container:focus-within` as well as hover.
-  Keep the existing controls, focusability, and pointer interaction unchanged.
-- Restrict the iframe-specific full-height sidebar to the existing desktop
-  fixed layout; preserve content-driven sidebar height at widths up to 768px.
-  Prefer the smallest media-query adjustment over redundant overrides.
-- Test standalone and actual embedded guide layouts at 375, 768, 769, and
-  1440px widths. Keyboard-focus each image action without hovering; verify
-  visibility, activation, focus departure, and unchanged hover behavior.
-- Confirm mobile content follows navigation without viewport-sized blank
-  space, while desktop navigation remains fixed and correctly sized.
+### ESLint compatibility gate
 
-### 3. Lossless, height-aware PowerPoint pagination
+PR #339 proposes ESLint 10.17.0, which requires `^20.19.0 || ^22.13.0 || >=24`.
+ODIN declares `>=22.12.0`, including Node 22.12.x and 23.x. The proposed
+intersection is `^22.13.0 || >=24`, **not** `>=22.13.0`. Confirm all other
+dependencies support it before requesting approval. CI currently installs
+`eslint@8` over the declared dependency, so its green lint result does not
+validate ESLint 10.
 
-- Replace count-only sizing-note pagination with a content-height budget based
-  on the actual text-box width/height, font size, indentation, line spacing,
-  paragraph spacing, and margins. Use browser text measurement with a
-  conservative allowance for PowerPoint font/layout differences; validate the
-  estimate in a native viewer before accepting its fit guarantee.
-- Account for explicit line breaks, blank lines, long unbroken tokens, and
-  mixed bold runs. Split an individual oversized note into bounded continuation
-  paragraphs without dropping, duplicating, or reordering text.
-- Preserve bullet objects, levels, rich-text runs, XML escaping, and hyperlink
-  relationship IDs when splitting. The proposed `String(bullet)` patch would
-  stringify the existing objects and lose their content and styling; do not
-  adopt it. Links are relationship definitions, not a positional bullet array.
-- Preserve the existing 2,000-character per-note normalization contract; do
-  not introduce additional truncation or silently shrink text to unreadability.
-- Paginate workload content instead of taking its first 24 bullets. Keep each
-  workload headline, GPU pools/type, and subtotal together where it fits;
-  explicitly continue an oversized workload across pages when necessary.
-  Preserve cluster totals once and retain workload order.
-- Share pagination only where needed for notes and workloads. Audit affected
-  custom-section dispatch so removal of the shared truncation cannot overflow
-  footer-diagram, picture-card, S2D, or other custom sections. Preserve those
-  layouts and existing continuation behavior; do not apply text-only geometry
-  to narrower picture slides or repeat diagrams and extra shapes blindly.
-- Keep export browser-only, offline-capable, and dependency-free beyond the
-  existing vendored bundle. Preserve report bridges and section order.
+If adopting ESLint 10:
 
-### 4. Advisory contrast and preservation checks
+- Migrate browser and tooling configurations and ignores to flat config.
+  Preserve classic-script parsing, browser/Node scopes, readonly globals,
+  rules and file coverage. Verify the diagram asset generator's lint path
+  without committing incidental generated assets.
+- Update the repository map in `CONTRIBUTING.md`, developer guidance in
+  `.github/copilot-instructions.md`, and `_config.yml` exclusions so the new
+  top-level config is documented but not published.
+- Test clean installation and lint at the approved minimum and on current
+  Node 22 and 24 LTS. Confirm the executed ESLint version matches the lockfile.
 
-- Calculate advisory text contrast against the actual presentation card
-  background and select an existing suitable presentation color, or a minimal
-  exporter-owned color constant if necessary. The deck has its own dark theme;
-  CSS custom-property references cannot be embedded as OOXML color values.
-- Require at least 4.5:1 for the 9pt advisory text. Treat `F59E0B` as a candidate
-  to measure, not an automatically accepted patch.
-- Derive expected notes from the complete synthetic seed fixture, rather than
-  a separate three-item list. Extract OOXML text with entity decoding and check
-  every note in order, including content split across paragraphs/slides.
-- Add focused cases for many short notes, 24 long/multiline notes, one maximum-
-  length note, long tokens, rich advisory runs, and XML-special characters.
-- Seed enough mixed/GPU workloads to exceed 24 bullets; verify every workload,
-  pool, GPU type, subtotal, and total survives export in the correct order.
-- Assert page-fit budgets and continuation behavior, not an invariant of three
-  sizing-note slides. Keep existing package, source, hyperlink, diagram,
-  metadata, and GPU checks. Add a negative case showing a missing middle note
-  fails the preservation assertion.
+For any chosen upgrade, use npm to regenerate `package-lock.json` from
+`package.json` and inspect unrelated churn. Use `npm ci` in the affected
+lint, test, export and audit jobs in `.github/workflows/test.yml`; fail after
+exhausted retries. Keep CodeQL pins aligned in `.github/workflows/codeql.yml`.
+Preserve existing dependency floors and audit policy.
 
-### 5. Sizer metadata and accessible close buttons
+**Time-sensitive gate:** the picomatch exception expires **2026-12-18 at
+00:00 UTC**. Remove it if a patched path is available. Otherwise let expiry
+block as designed; do not broaden or renew it. Rerun the live audit if
+validation crosses expiry. Do not reinstate the removed nanoid exception.
 
-- Remove only the ineffective `X-Content-Type-Options` meta element.
-- Add contextual accessible names to workload, region-picker, and Autonomous
-  Cloud Endpoint close buttons. Preserve their existing handlers, focus trap,
-  Escape behavior, and focus return.
-- Verify each button's accessible name and keyboard activation through the
-  rendered dialogs, including opening and closing each dialog again.
-- Treat real `X-Content-Type-Options: nosniff` delivery as a separate hosting
-  requirement. A planning-time HEAD request to the published Sizer returned
-  no such header. Standard GitHub Pages does not expose repository-level
-  arbitrary response-header configuration; do not add a misleading config
-  file or claim removing the meta element enables protection.
-- Document that host owners must configure and verify the actual HTTP header
-  where hosting supports it. Any proxy, CDN, or hosting migration requires
-  explicit approval and is outside this code-fix scope.
+## 3. Fix keyboard access, embedded layout and Sizer metadata
 
-### 6. Dependabot alerts and dependency PRs
+Reproduce each behavior on rendered pages and extend
+`scripts/ui-regressions.test.js` before applying the fixes.
 
-#### Verified findings
+| Finding | Change | Acceptance |
+| --- | --- | --- |
+| 1. Selected option cards lose focus styling | In `css/style.css`, use a theme-aware offset outline independent of selection shadows. | With the pointer stationary, Tab to selected and unselected cards. Require a visible difference from selection alone, at least 3:1 contrast against adjacent colors, no clipping, and working Enter/Space. Preserve disabled and ARB-specific styles. |
+| 2. Diagram actions appear only on hover | In `docs/outbound-connectivity/styles.css`, reveal actions on `:focus-within` as well. If approved, label both buttons in `docs/outbound-connectivity/script.js`. | Tab through both controls without hovering. Verify names, visibility, activation, focus departure, pointer hover and discovery on touch devices. |
+| 3. Embedded navigation fills the mobile viewport | In the same stylesheet, apply the iframe-specific full height only to the fixed desktop sidebar. | At 768px and below, content follows the actual navigation height. At 769px and above, desktop navigation remains fixed and full height. Test the iframe's own viewport, not just its parent. |
+| 4. Sizer close buttons announce only a symbol | In `sizer/index.html`, name the workload, region picker and Autonomous Cloud Endpoint close buttons. | Check computed names, Tab order, keyboard activation, Escape, focus return and reopening each dialog. |
+| 5. Ineffective MIME meta element | Remove the unsupported meta element from `sizer/index.html`. Document host-side header verification in `CONTRIBUTING.md`. | Check the actual deployed response separately. The published Sizer response lacked the header at review time; standard GitHub Pages provides no repository-level custom header setting. |
 
-- [Alert 52](https://github.com/Azure/odinforazurelocal/security/dependabot/52):
-  low-severity minimatch matcher-cache poisoning, GHSA-3924-r96c-gp9w.
-  Both `main` and `Release` resolve HTML Validate's nested minimatch to
-  vulnerable `11.0.8`; the first patched version is `11.0.10`.
-  [PR 330](https://github.com/Azure/odinforazurelocal/pull/330) supplies that
-  lockfile-only update. Its checks pass, but its branch is behind `main`.
-- [Alert 53](https://github.com/Azure/odinforazurelocal/security/dependabot/53):
-  medium-severity glob ignore-rule bypass, GHSA-c6wh-w8c3-cv3g.
-  GitHub flags legacy glob `7.2.3` in both branches. HTML Validate's separate
-  glob installation is already patched at `14.0.6`; updating it again would
-  not remove the legacy dependency path.
-- [PR 339](https://github.com/Azure/odinforazurelocal/pull/339) removes legacy
-  glob by upgrading ESLint from 8 to 10, but does not update HTML Validate's
-  vulnerable minimatch. It therefore does not replace PR 330. Its green lint
-  check is misleading: the workflow installs `eslint@8`, overriding the
-  proposed version. Existing legacy ESLint configuration also needs migration.
-- [PR 332](https://github.com/Azure/odinforazurelocal/pull/332) targets `Release`
-  and updates the pinned CodeQL and setup-node actions. Its unit-test job
-  fails on two PDF UI export cases and skips PPTX smoke. Do not treat its
-  passing file-mode/HTTP counts as a successful complete run.
+Use light and dark themes, phone and desktop layouts, and Windows forced
+colors for focus checks. Exercise the standalone and embedded guide at 375,
+768, 769 and 1440 CSS pixels. Record any remaining touch-only issue separately.
 
-Both alerts concern transitive development dependencies. That limits the
-published-site exposure but does not justify ignoring them or assuming the
-affected build/tooling paths are safe.
+## 4. Preserve PowerPoint content and readability
 
-#### Consolidation and implementation
+Limit changes in `report/pptx-export.js` to Sizer notes and workloads. Route
+both through height-aware pagination **before** the generic 24-bullet limit.
+Leave other sections, diagram layouts, S2D slides and existing continuation
+rules unchanged. Keep the exporter browser-only and offline-capable.
 
-1. Keep all work on `Release`. Refresh remote state, preserve contributors'
-   work, and integrate `main` before implementation. If branches diverge,
-   merge `origin/main` into `Release`; never rebase or force-push.
-2. Apply PR 330's targeted minimatch fix first and regenerate the lockfile
-   through npm, not manual JSON edits. Preserve unrelated dependency versions
-   and confirm the nested HTML Validate copy is patched.
-3. Trace the legacy glob path before choosing its replacement. Prefer a
-   maintained compatible parent upgrade that removes the affected version.
-   PR 339's ESLint 10 migration is the candidate, not an as-is merge.
-   Do not force glob 14 under packages that require glob 7, or globally force
-   minimatch 11 under incompatible legacy consumers.
-4. If adopting ESLint 10, migrate browser and tooling configurations/ignores
-   to flat config, preserving classic-script parsing, browser/Node scope,
-   shared readonly globals, existing rules, and intended ignored files.
-   Update consumers such as `scripts/generate-report-diagram-assets.js`;
-   validate the normal lint command and that script's configuration-loading
-   path without committing incidental regenerated assets.
-5. Check the selected ESLint release and its dependencies against the declared
-   Node minimum and CI runtimes. If they require a higher minimum, explicitly
-   document and approve that compatibility change before raising it; do not
-   let a passing latest-Node CI job hide broken minimum-version support.
-6. Replace the lint job's `npm install eslint@8` with installation of committed
-   dependencies using `npm ci`. Use lockfile-faithful installation in the
-   affected test, export-smoke, and audit jobs too, so checks do not silently
-   regenerate a different dependency graph. Any retained retries must fail
-   after exhaustion. Confirm CI executes the declared ESLint version.
-7. Carry PR 332's reviewed immutable action pins into `Release`, preserving
-   existing action inputs and application/test runtime intent. Reproduce its
-   PDF failures against current `Release` before attributing them to Actions:
-   current unreleased work already includes a PDF empty-final-slice fix.
-   Rerun the exact failing cases and complete UI/PPTX jobs on the combined head.
-   Do not suppress failures or add broad retries to manufacture a pass.
-8. Preserve every existing security override and audit-policy boundary.
-   The picomatch exception expires at 2026-12-18 00:00 UTC; remove it if a
-   patched path is available, otherwise leave expiry blocking as designed.
-   Do not broaden/renew it or reinstate the removed nanoid exception.
-9. Run a fresh clean install and all relevant checks on the combined graph.
-   Inspect `npm ls` output for glob, minimatch, ESLint, and their parents;
-   verify no affected copies for alerts 52/53 remain. Run `npm audit --json`
-   to inspect these low/medium findings explicitly: the high-severity CI gate
-   passing alone does not establish that either alert is fixed.
-10. Keep the existing
-    [Release PR 338](https://github.com/Azure/odinforazurelocal/pull/338)
-    as the sole `Release` to `main` PR. Once each replacement is validated,
-    update its description with dependency versions, action pins, resolved
-    findings, test evidence, and outstanding blockers. Then comment on and
-    close only the fully superseded Dependabot PRs, linking the replacement;
-    do not close PR 339 until its glob remediation is actually included.
-    Record changed PRs as artifacts when performing those future actions.
-11. A human merges the fully checked `Release` PR. After publication/default-
-    branch dependency scanning, verify alerts 52 and 53 close automatically.
-    Do not dismiss them as fixed merely because local audit passes. If either
-    remains open, inspect the default-branch dependency graph and scan status.
+### Finding 6: Sizing notes overflow the card
 
-Direct Dependabot-to-`main` merges are not part of this plan. No additional
-feature branches, parallel release PRs, automated merges, or auto-merge settings
-are needed.
+Measure wrapping against the 12.05 by 5.2 inch text box, accounting for
+insets, indentation, font size and weight, 110% line spacing and paragraph
+spacing. Allow for native font differences. A fixed character count cannot
+establish fit.
 
-## Expected files touched during implementation
+Preserve all normalized handoff notes (up to 50 of 2,000 characters each).
+Respect explicit breaks and blank lines. Split oversized notes at word
+boundaries where possible, with a Unicode-safe fallback for unbroken tokens.
+Every split must consume content. Preserve structured runs, bullet levels,
+XML escaping and any hyperlink relationships by ID, not bullet position.
+Never stringify bullet objects, silently truncate, or shrink text to fit.
 
-- `css/style.css`
-- `docs/outbound-connectivity/styles.css`
-- `report/pptx-export.js`
-- `scripts/smoke-test-pptx.js`
-- `scripts/ui-regressions.test.js` (extend existing real-control coverage)
-- `sizer/index.html`
-- `CONTRIBUTING.md` (hosting-header limitation and verification guidance)
-- `package.json` and npm-generated `package-lock.json`
-- `.github/workflows/test.yml` and `.github/workflows/codeql.yml`
-- ESLint configuration/ignore files and
-  `scripts/generate-report-diagram-assets.js`, as required by the selected
-  migration; retain repository publication exclusions for development files
-- `docs/module-planning/ci-tooling-consolidation-plan.md` (reconcile evidence
-  and remaining work without rewriting historical outcomes)
-- `CHANGELOG.md` (current `[Unreleased]` fixes)
-- `README.md` and `js/changelog.js` (review/update current summaries, or record
-  why either summary needs no change)
-- This plan, with outcomes and outstanding manual checks
+### Finding 7: Workload details disappear after bullet 24
 
-No schema, sizing-formula, payload-format, vendored-browser-library, or
-application-version changes are expected. Development tooling dependencies
-are in scope for the later implementation. Future release numbering remains
-undecided.
+Keep each headline, GPU pools, GPU type and subtotal together if the group
+fits on a fresh page. Split only oversized groups, retaining workload context
+on continuation slides. Show cluster totals once. Avoid orphaned headings,
+detached subtotals and empty slides. With no Sizer data, omit both sections.
 
-## Validation and acceptance
+### Finding 8: Advisory labels lack contrast
 
-During implementation, reproduce each defect before fixing it and add focused
-regressions in the existing tests. Follow the relevant Designer and Sizer
-real-UI skills for affected paths, including reciprocal handoff/report smoke
-checks; a release candidate requires both complete matrices.
+Use `F59E0B` for the 9pt advisory label on the `1A1A24` card. Measured
+contrast improves from **3.44:1** with `B45309` to **8.03:1**. Check the
+actual advisory runs for bold styling and at least 4.5:1 contrast, including
+advisories split across slides. Do not count color occurrences deck-wide.
 
-Run the following before push:
+### Finding 9: Smoke checks miss lost recommendations
+
+In `scripts/smoke-test-pptx.js`, resolve presentation order through slide IDs
+and relationships, not ZIP enumeration. Reject malformed XML or missing
+relationships. Extract decoded body paragraphs, runs and breaks without
+titles or footers. Reassemble continuations without losing spaces or
+inserting them into split tokens.
+
+Compare the complete ordered sequence with the normalized synthetic fixture,
+including repeated notes and occurrence counts. Verify a missing middle note,
+duplicate or reordered pair fails. Check every workload and subtotal, not
+just a matching GPU string anywhere in the deck.
+
+| Fixture | Required result |
+| --- | --- |
+| 23, 24 and 25 short bullets; exact fit and just over height | Page boundaries follow available space, not a fixed slide count. |
+| 24 multiline notes; one 2,000-character note with many breaks; 50 maximum-length notes | No clipping or lost content. Include blank lines, long tokens, Unicode, XML-special characters and styled advisories. |
+| Mixed workloads with long names and multiple GPU pools exceeding 24 bullets | All groups, totals and details survive in order, including the last workload. |
+| HCI and disaggregated decks, with and without Sizer data | Preserve section order, metadata, sources, diagrams, hyperlinks and footers. |
+
+Review the static `paginateBullets: true` guard in `scripts/run-tests.js` if
+dispatch changes. Retain behavioral coverage for both sections. Package and
+text checks cannot prove visual fit.
+
+## 5. Validate and deliver
+
+1. Update `CHANGELOG.md` under `[Unreleased]`. Review `README.md` and
+   `js/changelog.js` for user-visible fixes; document any unchanged summary.
+   Check rendered What's New and keep historical entries intact.
+2. On a clean install, verify the resolved tree excludes affected versions for
+   GHSA-3924-r96c-gp9w and GHSA-c6wh-w8c3-cv3g. Inspect low and medium results
+   explicitly as well as running the repository audit gate.
 
 ```powershell
+npm ci
+npm ls eslint glob minimatch --all
+npm audit --json
+npm run test:audit
+node scripts/check-npm-audit.js
 npm run lint:js
 npm run lint:html
 npm run lint:css
-npm run test:audit
 npm run test:runner
+node scripts/run-tests.js --check-release-history
 node scripts/run-tests.js
 npm run test:http
 npm run test:ui
 node scripts/smoke-test-pptx.js
 npx playwright test --config=tools\playwright.config.js generate-disagg-fc-deck.spec.js
-node scripts/check-npm-audit.js
-node scripts/run-tests.js --check-release-history
 git diff --check
 ```
 
-For dependency implementation, also perform a clean `npm ci`, inspect
-`npm ls eslint glob minimatch --all`, and review `npm audit --json` as described
-above. Distinguish unresolved unrelated advisories from the two targeted
-findings without weakening the repository's audit policy. Check the declared
-minimum Node version and CI runtime compatibility, and wait for exact-head
-PR checks, including PDF/UI and PPTX smoke, to finish successfully.
-
-Inspect generated HCI and disaggregated decks in native PowerPoint for repair
-warnings, clipping, pagination, readable advisory text, diagrams, and footers.
-Include a stress deck with long notes and more than 24 workload bullets.
-Report package/XML checks, automated layout estimates, real-control UI checks,
-and native PowerPoint inspection separately. If PowerPoint is unavailable,
-mark that check blocked and leave decks outside version control for review.
-
-Record revision, scenario, viewport/theme, expected/observed results, test
-counts, and console errors. Keep generated decks/videos and diagnostics out
-of commits. Scan this plan for private information before staging.
-
-## Implementation order and open decisions
-
-1. Refresh branch/PR/advisory state and apply the focused minimatch update.
-2. Complete the compatible glob/ESLint remediation and lockfile-faithful CI
-   installation, then integrate the reviewed Actions pins and verify PDF cases.
-3. Reproduce the nine AI findings and add focused failing regression cases.
-4. Apply the isolated CSS and Sizer accessibility/metadata fixes.
-5. Implement and validate lossless notes/workload pagination and contrast.
-6. Run dependency checks, full gates, affected UI paths, export checks, and
-   native-deck inspection.
-7. Update release summaries and the existing Release PR, record evidence,
-   and close only verified superseded dependency PRs.
-8. A human performs the final PR merge; verify default-branch alert closure
-   afterward.
-
-Open decisions for implementation approval:
-
-- Whether native PowerPoint is available for required visual acceptance.
-- Whether a host owner can provide `nosniff`; otherwise retain that item as
-  an explicitly documented hosting limitation, not a completed protection.
-- Whether the selected maintained ESLint path requires an approved Node
-  minimum change. Stop for that decision rather than silently raising it.
-
-No application changes or implementation tests have been performed by this
-planning task.
+3. Exercise affected Designer and Sizer real-control paths, inverse transitions
+   and reciprocal handoff through report export. Run both complete matrices
+   before release. Record revision, scenario, viewport, theme, counts, errors
+   and remaining blockers. Report file, HTTP and UI results separately.
+4. Inspect HCI, disaggregated and stress decks in native PowerPoint for repair
+   prompts, clipping, readability and layout. Report package generation,
+   XML/content checks and native inspection separately. Keep generated decks,
+   videos and diagnostics out of commits.
+5. Update the existing Release PR with scope, versions, action pins and
+   evidence. Wait for exact-head checks, including UI/PDF and PPTX smoke.
+   Link the replacement before closing only fully superseded Dependabot PRs.
+   Do not merge dependency PRs directly into `main`.
+6. A human merges the approved Release PR. After default-branch scanning,
+   verify both Dependabot alerts close. Investigate any remaining dependency
+   path rather than dismissing alerts on the strength of local tests.
