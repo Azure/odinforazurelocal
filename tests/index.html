@@ -1935,6 +1935,62 @@
                 'new_2610_no_aks / null / null',
                 JSON.stringify({ imported: prepared.state && prepared.state.arbReservedRangeMode,
                     invalid: invalid.state && invalid.state.arbReservedRangeMode, fresh: fresh.arbReservedRangeMode }));
+            })(),
+            (() => {
+                const disagg = (racks, perRack, witnessType) => prepareDesignerImport({ state: { scenario: 'connected',
+                    architecture: 'disaggregated', nodes: '8', disaggRackCount: racks, disaggNodesPerRack: perRack, witnessType } }).state.witnessType;
+                const results = [disagg(1, 2, null), disagg(1, 2, 'NoWitness'), disagg(2, 1, 'No Witness'),
+                    disagg(2, 4, null), disagg(2, 4, 'Cloud'), disagg(2, 4, 'No Witness'), disagg(null, null, null)];
+                return assert(JSON.stringify(results) === JSON.stringify(['Cloud', 'Cloud', 'Cloud', 'NoWitness', 'Cloud', 'NoWitness', null]),
+                'Imported disaggregated designs get a witness default for their machine total (issues #315/#316)',
+                '["Cloud","Cloud","Cloud","NoWitness","Cloud","NoWitness",null]', JSON.stringify(results));
+            })(),
+            (() => {
+                const original = JSON.parse(JSON.stringify(state));
+                const message = 'Disconnected operations does not support two-machine deployments (DA3)';
+                try {
+                    const results = [];
+                    for (const [racks, perRack] of [[1, 2], [2, 1]]) {
+                        for (const witnessType of [null, 'NoWitness', 'Cloud']) {
+                            const imported = prepareDesignerImport({ state: { scenario: 'disconnected', clusterRole: 'workload',
+                                architecture: 'disaggregated', nodes: '8', disaggRackCount: racks, disaggNodesPerRack: perRack, witnessType } });
+                            Object.assign(state, getInitialWizardState(), imported.state);
+                            results.push(imported.ok && state.nodes === '2' && state.witnessType === (witnessType === 'Cloud' ? null : witnessType)
+                                && !isWitnessTypeLocked() && getDefaultWitnessType() === null
+                                && getReportReadiness().missing.includes(message) && getArmReadiness().missing.includes(message));
+                        }
+                    }
+                    state.disaggNodesPerRack = 2;
+                    state.nodes = '4';
+                    const recovered = !isUnsupportedDisconnectedDisaggTotal() && getDefaultWitnessType() === 'NoWitness'
+                        && !getReportReadiness().missing.includes(message) && !getArmReadiness().missing.includes(message);
+                    const target = findStepForMissingItem(message);
+                    return assert(results.every(Boolean) && recovered && target === 'step-da3',
+                        'Disconnected disaggregated two-machine imports block report and ARM and link to DA3 until corrected',
+                        'all imports blocked, corrected total accepted, and target step-da3', JSON.stringify({ results, recovered, target }));
+                } finally {
+                    Object.assign(state, original);
+                }
+            })(),
+            (() => {
+                const original = JSON.parse(JSON.stringify(state));
+                try {
+                    const results = [];
+                    for (const architecture of ['hyperconverged', 'disaggregated']) {
+                        const imported = prepareDesignerImport({ state: { scenario: 'disconnected', architecture,
+                            nodes: '3', disaggRackCount: 1, disaggNodesPerRack: 3, witnessType: 'Cloud' } });
+                        Object.assign(state, getInitialWizardState(), imported.state);
+                        results.push(imported.ok && state.witnessType === null);
+                        state.witnessType = 'Cloud';
+                        results.push(getReportReadiness().missing.includes('Cloud Witness Type')
+                            && getArmReadiness().missing.includes('Cloud Witness Type'));
+                    }
+                    results.push(findStepForMissingItem('Disconnected operations does not support two-machine deployments (DA3)') === 'step-da3');
+                    return assert(results.every(Boolean), 'Disconnected Cloud witness imports and readiness are blocked, and DA3 warning links to DA3',
+                        'all checks pass', JSON.stringify(results));
+                } finally {
+                    Object.assign(state, original);
+                }
             })()
         ]);
 
@@ -3415,8 +3471,9 @@
                             }
                         }
                         if (win.configTemplates.find(item => item.name === name).config.architecture === 'disaggregated') {
-                            templatePageResults.push(assert(!doc.getElementById('summary-content').textContent.includes('Cloud Witness Type'),
-                                mode + ' disaggregated template excludes HCI witness summary', true, true));
+                            templatePageResults.push(assert(doc.getElementById('summary-content').textContent.includes('Cloud Witness Type')
+                                && !doc.getElementById('step-3-5').classList.contains('hidden'),
+                                mode + ' disaggregated template shows the witness step and summary (issue #316)', true, true));
                         }
                     }
                 }
@@ -3720,6 +3777,14 @@
                 };
                 const result = parseArmTemplateToState(armTemplate);
                 return assert(result.witnessType === 'Cloud', 'Extracts witness type', 'Cloud', result.witnessType);
+            })(),
+            (function() {
+                const result = parseArmTemplateToState({
+                    "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+                    parameters: { witnessType: { value: 'No Witness' } }
+                });
+                return assert(result && result.witnessType === 'NoWitness', 'Maps ARM "No Witness" to the Designer NoWitness value (issue #315)',
+                    'NoWitness', result && result.witnessType);
             })()
         ]);
 
@@ -13453,14 +13518,35 @@
             state.storagePoolConfiguration = 'InfraOnly';
             state.infraVolLunId = 'PURE1234567890ABCDEF';
             state.infraPerfLunId = 'PURE0987654321MNOPQR';
+            state.witnessType = null;
 
             try {
+                results.push(assert(getReportReadiness().missing.indexOf('Cloud Witness Type') !== -1,
+                    'Disaggregated readiness requires a witness type (issue #316)', 'Cloud Witness Type missing',
+                    getReportReadiness().missing.join(', ')));
+                state.witnessType = 'NoWitness';
                 localStorage.removeItem('azloc_arm_payload');
                 generateArmParameters();
                 var raw = localStorage.getItem('azloc_arm_payload');
                 var payload = raw ? JSON.parse(raw) : null;
                 var arm = payload && payload.parametersFile;
                 var params = arm && arm.parameters || {};
+
+                // Template allowedValues are exactly 'Cloud' and 'No Witness' (issue #315)
+                results.push(assert(params.witnessType && params.witnessType.value === 'No Witness'
+                    && params.clusterWitnessStorageAccountName && params.clusterWitnessStorageAccountName.value === '',
+                    'NoWitness emits template value "No Witness" with no storage account',
+                    'No Witness / empty', JSON.stringify([params.witnessType, params.clusterWitnessStorageAccountName])));
+                state.witnessType = 'Cloud';
+                localStorage.removeItem('azloc_arm_payload');
+                generateArmParameters();
+                var cloudPayload = JSON.parse(localStorage.getItem('azloc_arm_payload') || 'null');
+                var cloudParams = cloudPayload && cloudPayload.parametersFile && cloudPayload.parametersFile.parameters || {};
+                results.push(assert(cloudParams.witnessType && cloudParams.witnessType.value === 'Cloud'
+                    && cloudParams.clusterWitnessStorageAccountName.value === 'REPLACE_WITH_WITNESS_STORAGE_ACCOUNT'
+                    && cloudPayload.readiness.placeholders.indexOf('Cloud witness storage account name') !== -1,
+                    'Disaggregated Cloud witness emits Cloud, the storage account placeholder and a placeholder note (issue #316)',
+                    'Cloud / placeholder', JSON.stringify([cloudParams.witnessType, cloudParams.clusterWitnessStorageAccountName])));
 
                 // Template picker
                 results.push(assert(
