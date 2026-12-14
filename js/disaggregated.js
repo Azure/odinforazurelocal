@@ -214,7 +214,8 @@ function selectDisaggOption(category, value) {
         if (valSpan) valSpan.textContent = state.disaggNodesPerRack;
 
         updateScaleSummary();
-        if (state.nodes !== previousNodes || !state.witnessType) state.witnessType = getDefaultWitnessType();
+        if (!(state.disaggRackCount && state.disaggNodesPerRack)) state.witnessType = null;
+        else if (state.nodes !== previousNodes || !state.witnessType) state.witnessType = getDefaultWitnessType();
     }
 
     updateUI();
