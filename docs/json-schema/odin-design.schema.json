@@ -9,7 +9,7 @@
   "properties": {
     "version": {
       "type": "string",
-      "description": "App version that produced the file (shared ODIN_VERSION from js/version.js). Metadata only — not validated against and not read on import. Release-version updates do not change the payload structure."
+      "description": "App version that produced the file (shared ODIN_VERSION from js/version.js). Metadata only. Version 0.23.11 adds optional SAN planning fields; earlier designs remain importable."
     },
     "exportedAt": {
       "type": "string",
@@ -40,8 +40,19 @@
         },
         "witnessType": {
           "type": ["string", "null"],
-          "enum": ["Cloud", "NoWitness", null],
-          "description": "Cluster witness type, for hyperconverged and disaggregated designs. Cloud is required for rack-aware clusters and 2-machine instances. ARM parameters write NoWitness as the template value \"No Witness\"."
+          "enum": ["Cloud", "NoWitness", "Disk", null],
+          "description": "Disk is SAN-only and required for rack-aware SAN. Connected two-machine SAN supports Cloud or Disk. ARM parameters write NoWitness as the template value \"No Witness\"."
+        },
+        "diskWitnessLunId": { "type": ["string", "null"], "description": "Dedicated 1 GB witness LUN, distinct from infrastructure and performance history." },
+        "daRackAware": { "type": "boolean", "description": "Connected FC SAN preview: two racks with 1-8 machines each. Rack 1 is zone A; rack 2 is zone B." },
+        "daIscsiAuth": { "enum": ["None", "CHAP", null], "description": "Null disables per-node configuration. Never store credentials." },
+        "daIscsiNodes": {
+          "type": "array", "maxItems": 64,
+          "description": "Source IPv4 addresses in machine order; empty while disabled.",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["ipA", "ipB"],
+            "properties": { "ipA": { "type": "string" }, "ipB": { "type": "string" } }
+          }
         },
         "theme": {
           "type": ["string", "null"],

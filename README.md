@@ -4,7 +4,7 @@
 
 <h1 align="center">ODIN for Azure Local</h1>
 
-## Version 0.23.10 - Available here: https://aka.ms/ODIN
+## Version 0.23.11 - Available here: https://aka.ms/ODIN
 
 A browser-based planning toolkit for Azure Local (formerly Azure Stack HCI). ODIN combines architecture design, workload-based hardware sizing, storage planning, network and switch configuration, reference architectures, and deployment/report outputs. Configuration data is processed locally in the browser.
 
@@ -49,13 +49,11 @@ A browser-based planning toolkit for Azure Local (formerly Azure Stack HCI). ODI
 
 ## What's New
 
-### Version 0.23.10 - December 3, 2026
+### Version 0.23.11 - December 14, 2026
 
-- **Reference Architectures** — The navbar switches the page between light and dark without changing the diagram theme. Documentation navbar logos load directly in the saved theme.
-- **ARB update headroom ([#326](https://github.com/Azure/odinforazurelocal/issues/326))** — Reserve 16 GB memory per instance: 8 GB for the running Azure Resource Bridge VM plus 8 GB while solution updates create its replacement. Capacity Runway excludes this reserve and warns if no memory remains for current demand. The steady-state allowance remains 4 vCPUs.
-- **Development tooling** — Patch the `cross-spawn` and `ws` dependencies used for validation; neither ships with the site.
-- **Published-site link repairs** — Correct outdated documentation targets and section anchors, including report/PowerPoint references and historical release links.
-- **Current workload availability** — Remove obsolete Preview badges for Foundry Local on Azure Local, core Agentic Retrieval, AI Video Indexer enabled by Arc, and GitHub Enterprise Local. Keep feature-specific preview caveats and Video Indexer's gated access requirement; sizing and JSON compatibility are unchanged.
+- **SAN planning** — Select Disk witness and reserve a dedicated 1 GB LUN, size a [rack-aware FC SAN (preview)](https://learn.microsoft.com/azure/azure-local/deploy/deploy-rack-aware-cluster-storage-area-network) across two equal zones, or plan each iSCSI machine's source addresses and authentication type without storing credentials.
+- **Deployment guidance** — Use the Azure portal for Disk witness and per-node iSCSI plans. ODIN disables ARM output for settings its SAN template cannot represent.
+- **Azure Local 2610** — Adds US Gov Arizona (preview), updates reserved-range and outbound guidance, and corrects Cloud/No Witness ARM parameters.
 
 See [version history](docs/version-history/README.md) for previous release summaries and [CHANGELOG.md](CHANGELOG.md) for the full change record.
 

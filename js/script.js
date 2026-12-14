@@ -388,6 +388,10 @@ function getInitialWizardState() {
         scale: null,
         nodes: null,
         witnessType: null,
+        diskWitnessLunId: null,
+        daRackAware: false,
+        daIscsiAuth: null,
+        daIscsiNodes: [],
         theme: 'dark',
         fontSize: 'medium',
         ports: null,
@@ -646,6 +650,8 @@ function computeWizardProgress() {
             add('Multi-Rack', Boolean(state.disaggRackCount && state.disaggNodesPerRack) && !isUnsupportedDisconnectedDisaggTotal());
         }
         add('Cloud Witness Type', Boolean(state.witnessType) && !(state.scenario === 'disconnected' && state.witnessType === 'Cloud'));
+        if (state.witnessType === 'Disk') add('Disk witness LUN ID', !diskWitnessError());
+        if (state.daIscsiAuth) add('iSCSI source addresses', !iscsiPlanError());
         // Storage Pool Configuration is auto-locked to InfraOnly for Disaggregated,
         // but the two SAN LUN IDs (infraVolLunId / infraPerfLunId) must be
         // entered by the user before ARM parameters can be generated.
@@ -834,6 +840,8 @@ function updateMissingSectionsDisplay() {
 }
 
 function findStepForMissingItem(item) {
+    if (item.startsWith('Disk witness')) return 'step-5-5';
+    if (item.startsWith('iSCSI')) return 'step-da8';
     // Exact match first
     if (missingSectionToStep[item]) {
         return missingSectionToStep[item];
@@ -911,6 +919,7 @@ function getReportReadiness() {
         if (!state.disaggNodesPerRack) missing.push('Nodes Per Rack (DA3)');
         if (isUnsupportedDisconnectedDisaggTotal()) missing.push('Disconnected operations does not support two-machine deployments (DA3)');
         if (!state.witnessType) missing.push('Cloud Witness Type');
+        missing.push(...[diskWitnessError(), iscsiPlanError()].filter(Boolean));
         // DA8: Port count + NIC configuration
         if (!state.disaggPortCount) missing.push('Network Port Count (DA8)');
         if (!state.disaggNicConfigConfirmed) missing.push('Network Adapter Configuration (DA8)');
@@ -1491,7 +1500,8 @@ function renderNodeSettings() {
             for (let n = 0; n < npr && (r * npr + n) < count; n++) {
                 nodes.push(r * npr + n);
             }
-            rackGroups.push({ label: 'Rack ' + (r + 1), nodeIndices: nodes });
+            const zone = state.daRackAware ? (r === 0 ? 'Zone A / ' : 'Zone B / ') : '';
+            rackGroups.push({ label: zone + 'Rack ' + (r + 1), nodeIndices: nodes });
         }
     } else if (state.scale === 'rack_aware' && state.rackAwareZones && state.rackAwareZones.assignments) {
         // Rack-aware HCI: group by zone assignment
@@ -1659,6 +1669,9 @@ function getArmReadiness() {
     // either base OR SAN items are missing.
     const sanMissing = [];
     if (state.architecture === 'disaggregated') {
+        if (state.witnessType === 'Disk' || state.daIscsiAuth) {
+            sanMissing.push('Use the Azure portal: ODIN create-cluster-san cannot express Disk witness or per-node iSCSI configuration');
+        }
         const vol = state.infraVolLunId && String(state.infraVolLunId).trim();
         const perf = state.infraPerfLunId && String(state.infraPerfLunId).trim();
         if (!vol) sanMissing.push('Infrastructure Volume SAN LUN ID (Step 16)');
@@ -2734,6 +2747,11 @@ function generateReport() {
 }
 
 function selectOption(category, value) {
+    if (category === 'witnessType') {
+        if (value === 'Disk' && state.architecture !== 'disaggregated') return;
+        if (state.daRackAware && value !== 'Disk') return;
+        if (value === 'NoWitness' && isWitnessTypeLocked()) return;
+    }
     if (category === 'witnessType' && value === 'Cloud' && state.scenario === 'disconnected') {
         return;
     }
@@ -2807,6 +2825,13 @@ function selectOption(category, value) {
     }
 
     // Reset chains
+    if (category === 'scenario' || category === 'architecture') {
+        state.daRackAware = false;
+        state.daIscsiAuth = null;
+        state.daIscsiNodes = [];
+        state.diskWitnessLunId = null;
+        if (state.witnessType === 'Disk') state.witnessType = null;
+    }
     if (category === 'scenario') {
         state.scenario = value;
         if (value === 'disconnected' && state.witnessType === 'Cloud') state.witnessType = null;
@@ -2982,10 +3007,7 @@ function selectOption(category, value) {
         state.nodeSettings = [];
         updateWitnessType();
     } else if (category === 'witnessType') {
-        // Only allow manual selection if not locked
-        if (!isWitnessTypeLocked()) {
-            state.witnessType = value;
-        }
+        if (value !== 'Disk') state.diskWitnessLunId = null;
     } else if (category === 'storage') {
         state.ports = null; state.intent = null; state.customIntentConfirmed = false; state.storageAutoIp = null; state.infraVlan = null; state.infraVlanId = null;
         state.customStorageSubnets = []; state.customStorageSubnetsConfirmed = false;
@@ -4346,7 +4368,8 @@ function updateUI() {
         },
         witnessType: {
             'Cloud': document.querySelector('[data-value="Cloud"][onclick*="witnessType"]'),
-            'NoWitness': document.querySelector('[data-value="NoWitness"][onclick*="witnessType"]')
+            'NoWitness': document.querySelector('[data-value="NoWitness"][onclick*="witnessType"]'),
+            'Disk': document.querySelector('[data-value="Disk"][onclick*="witnessType"]')
         }
     };
 
@@ -4649,6 +4672,10 @@ function updateUI() {
     const witnessLocked = isWitnessTypeLocked();
     const witnessInfoBox = document.getElementById('witness-info');
     const cloudWitnessCard = cards.witnessType && cards.witnessType.Cloud;
+    const diskCard = cards.witnessType.Disk;
+    diskCard.classList.toggle('hidden', state.architecture !== 'disaggregated');
+    diskCard.classList.remove('disabled');
+    cloudWitnessCard.querySelector('.badge-required')?.remove();
 
     if (!state.nodes || isUnsupportedDisconnectedDisaggTotal() || (state.architecture === 'disaggregated' && !(state.disaggRackCount && state.disaggNodesPerRack))) {
         // Disable both cards until a supported topology is selected
@@ -4666,6 +4693,10 @@ function updateUI() {
         if (witnessInfoBox && isUnsupportedDisconnectedDisaggTotal()) {
             witnessInfoBox.textContent = 'Disconnected operations does not support two-machine deployments. Change the DA3 machine total.';
         }
+    } else if (state.daRackAware) {
+        cloudWitnessCard.classList.add('disabled');
+        cards.witnessType.NoWitness.classList.add('disabled');
+        witnessInfoBox.textContent = 'Rack-aware SAN requires Disk witness. Enter the dedicated 1 GB LUN ID in Step 16.';
     } else if (witnessLocked) {
         // Locked to Cloud - disable NoWitness card
         const noWitnessCard = cards.witnessType && cards.witnessType.NoWitness;
@@ -4685,7 +4716,7 @@ function updateUI() {
         // Add "Required" badge to Cloud card when witness is locked
         if (cloudWitnessCard) {
             cloudWitnessCard.classList.remove('disabled');
-            if (!cloudWitnessCard.querySelector('.badge-required')) {
+            if (state.architecture !== 'disaggregated' && !cloudWitnessCard.querySelector('.badge-required')) {
                 const badge = document.createElement('div');
                 badge.className = 'badge-required';
                 badge.textContent = 'Required';
@@ -4695,7 +4726,9 @@ function updateUI() {
 
         // Update info box
         if (witnessInfoBox) {
-            witnessInfoBox.innerHTML = `<strong>Cloud witness is required</strong> for ${state.scale === 'rack_aware' ? 'Rack Aware clusters' : '2-node clusters'}.`;
+            witnessInfoBox.textContent = state.architecture === 'disaggregated'
+                ? 'Choose Cloud or Disk witness for two SAN machines. Disk requires a dedicated 1 GB LUN in Step 16.'
+                : `Cloud witness is required for ${state.scale === 'rack_aware' ? 'Rack Aware clusters' : '2-node clusters'}.`;
         }
     } else {
         // Not locked - enable the available cards
@@ -5792,6 +5825,7 @@ function updateUI() {
     }
 
     // ARM parameters button gating (Step 16)
+    syncSanPlanUi();
     const armBtn = document.getElementById('generate-arm-btn');
     if (armBtn) {
         const readiness = getArmReadiness();
@@ -6731,7 +6765,10 @@ function updateSummary() {
     }
     if (state.scale) scenarioScaleRows += renderRow('Scale', escapeHtml(formatScale(state.scale)));
     if (state.nodes) scenarioScaleRows += renderRow('Nodes', escapeHtml(state.nodes), { mono: true });
-    if (state.witnessType) scenarioScaleRows += renderRow('Cloud Witness Type', escapeHtml(state.witnessType));
+    if (state.witnessType) scenarioScaleRows += renderRow(state.witnessType === 'Disk' ? 'Witness Type' : 'Cloud Witness Type', escapeHtml(state.witnessType));
+    if (state.diskWitnessLunId) scenarioScaleRows += renderRow('Disk witness (1 GB)', escapeHtml(state.diskWitnessLunId));
+    if (state.daRackAware) scenarioScaleRows += renderRow('Rack-aware SAN (preview)', `Zones A/B: ${Number(state.disaggNodesPerRack)} machines each`);
+    if (state.daIscsiAuth) scenarioScaleRows += renderRow('iSCSI authentication', escapeHtml(state.daIscsiAuth));
 
     // Rack Aware additions (Availability Zones + ToR architecture)
     let rackAwareRows = '';
@@ -8675,11 +8712,96 @@ function validateSanLunInputs() {
         state.infraPerfLunId, 'Cluster Performance History Volume SAN LUN ID is required.');
 }
 
+function diskWitnessError() {
+    if (state.witnessType !== 'Disk') return '';
+    const id = (state.diskWitnessLunId || '').trim().toLowerCase();
+    if (!id) return 'Disk witness LUN ID is required (Step 16).';
+    if ([state.infraVolLunId, state.infraPerfLunId].some(other => String(other || '').trim().toLowerCase() === id)) {
+        return 'Disk witness requires a separate 1 GB LUN (Step 16).';
+    }
+    return '';
+}
+
+function iscsiPlanError() {
+    if (!state.daIscsiAuth) return '';
+    if (!state.daIscsiNodes.length || state.daIscsiNodes.length !== Number(state.nodes)) return 'iSCSI requires one address pair per machine (DA8).';
+    const seen = new Set();
+    for (const path of ['A', 'B']) {
+        const subnet = getIpv4SubnetInfo(state.disaggSubnets?.['iscsi' + path]);
+        if (!subnet) return `iSCSI Path ${path} requires a valid subnet in DA8 overrides.`;
+        for (const [i, node] of state.daIscsiNodes.entries()) {
+            const ip = node['ip' + path];
+            const address = getIpv4SubnetInfo(ip + '/32')?.address;
+            if (address == null || address <= subnet.network || address >= subnet.broadcast || seen.has(address)) {
+                return `iSCSI machine ${i + 1}, Path ${path}: enter a unique host IPv4 address in ${subnet.cidr} (DA8).`;
+            }
+            seen.add(address);
+        }
+    }
+    return '';
+}
+
+function syncSanPlanUi() {
+    const san = state.architecture === 'disaggregated';
+    const rackAware = state.daRackAware;
+    document.getElementById('da-rack-aware-options').classList.toggle('hidden', !san || state.scenario !== 'connected' || state.disaggStorageType !== 'fc_san');
+    document.getElementById('da-rack-aware').checked = rackAware;
+    const perRack = Number(state.disaggNodesPerRack);
+    document.getElementById('da-zone-plan').textContent = rackAware
+        ? `Zone A (rack 1): machines 1-${perRack}. Zone B (rack 2): machines ${perRack + 1}-${2 * perRack}.` : '';
+    document.querySelectorAll('#step-da3 .option-card[data-value]').forEach(card => {
+        const disabled = rackAware && card.dataset.value !== '2';
+        card.classList.toggle('disabled', disabled);
+        card.setAttribute('aria-disabled', String(disabled));
+    });
+    const disk = state.witnessType === 'Disk';
+    document.getElementById('disk-witness-plan').classList.toggle('hidden', !disk);
+    const lun = document.getElementById('disk-witness-lun-id');
+    lun.required = disk;
+    if (lun.value.trim() !== (state.diskWitnessLunId || '')) lun.value = state.diskWitnessLunId || '';
+    lun.setAttribute('aria-invalid', String(Boolean(diskWitnessError())));
+    document.getElementById('disk-witness-error').textContent = diskWitnessError();
+
+    document.getElementById('da-iscsi-plan').classList.toggle('hidden', !san || state.disaggStorageType !== 'iscsi_6nic');
+    document.getElementById('da-iscsi-auth').value = state.daIscsiAuth || '';
+    const rows = document.getElementById('da-iscsi-nodes');
+    if (rows.children.length !== state.daIscsiNodes.length) {
+        rows.replaceChildren();
+        state.daIscsiNodes.forEach((node, i) => {
+            const row = document.createElement('div');
+            for (const path of ['A', 'B']) {
+                const label = document.createElement('label');
+                label.textContent = `Machine ${i + 1} Path ${path} `;
+                const input = document.createElement('input');
+                input.id = `iscsi-${i}-${path}`;
+                input.required = true;
+                input.setAttribute('aria-describedby', 'da-iscsi-error');
+                input.oninput = () => {
+                    state.daIscsiNodes[i]['ip' + path] = input.value.trim();
+                    updateUI();
+                    saveStateToLocalStorage();
+                };
+                label.append(input);
+                row.append(label);
+            }
+            rows.append(row);
+        });
+    }
+    state.daIscsiNodes.forEach((node, i) => {
+        for (const path of ['A', 'B']) {
+            const input = document.getElementById(`iscsi-${i}-${path}`);
+            if (input.value.trim() !== node['ip' + path]) input.value = node['ip' + path];
+        }
+    });
+    document.getElementById('da-iscsi-error').textContent = iscsiPlanError();
+}
+
 function updateInfraVolLunId() {
     const input = document.getElementById('infra-vol-lun-id');
     if (!input) return;
     const value = input.value.trim();
     state.infraVolLunId = value || null;
+    if (state.witnessType === 'Disk') updateUI();
     validateSanLunInputs();
     updateSummary();
     saveStateToLocalStorage();
@@ -8690,6 +8812,7 @@ function updateInfraPerfLunId() {
     if (!input) return;
     const value = input.value.trim();
     state.infraPerfLunId = value || null;
+    if (state.witnessType === 'Disk') updateUI();
     validateSanLunInputs();
     updateSummary();
     saveStateToLocalStorage();
@@ -8715,7 +8838,7 @@ function isWitnessTypeLocked(s = state) {
         return true;
     }
 
-    // 2-node clusters (Standard/Medium, or 2 disaggregated machines) must use Cloud witness
+    // Two connected machines cannot select No Witness. SAN also permits Disk.
     if (s.nodes === '2' && (s.scale === 'medium' || s.architecture === 'disaggregated')) {
         return true;
     }
@@ -8724,7 +8847,9 @@ function isWitnessTypeLocked(s = state) {
 }
 
 function getDefaultWitnessType(s = state) {
+    if (s.daRackAware) return 'Disk';
     if (isUnsupportedDisconnectedDisaggTotal(s)) return null;
+    if (s.architecture === 'disaggregated' && s.witnessType === 'Disk') return 'Disk';
     if (isWitnessTypeLocked(s)) return 'Cloud';
     return s.nodes ? 'NoWitness' : null;
 }
@@ -9650,11 +9775,26 @@ function migrateDesignerState(candidate) {
         candidate.witnessType = 'NoWitness';
         migrations.push('ARM-format witness type');
     }
-    if (candidate.architecture === 'disaggregated') {
+    const san = candidate.architecture === 'disaggregated';
+    candidate.daRackAware = candidate.daRackAware === true && san && candidate.scenario === 'connected' && candidate.disaggStorageType === 'fc_san';
+    if (candidate.daRackAware) {
+        candidate.disaggRackCount = 2;
+        candidate.disaggNodesPerRack = Math.max(1, Math.min(8, parseInt(candidate.disaggNodesPerRack, 10) || 1));
+        candidate.witnessType = 'Disk';
+    }
+    if (!san && candidate.witnessType === 'Disk') candidate.witnessType = getDefaultWitnessType(candidate);
+    if (candidate.witnessType !== 'Disk' || typeof candidate.diskWitnessLunId !== 'string') candidate.diskWitnessLunId = null;
+    if (!san || candidate.disaggStorageType !== 'iscsi_6nic' || !['None', 'CHAP'].includes(candidate.daIscsiAuth)) candidate.daIscsiAuth = null;
+    const count = candidate.daIscsiAuth ? Math.min(64, candidate.disaggRackCount * candidate.disaggNodesPerRack) : 0;
+    candidate.daIscsiNodes = Array.from({ length: count }, (_, i) => {
+        const node = candidate.daIscsiNodes?.[i];
+        return { ipA: typeof node?.ipA === 'string' ? node.ipA.trim() : '', ipB: typeof node?.ipB === 'string' ? node.ipB.trim() : '' };
+    });
+    if (san) {
         const total = (candidate.disaggRackCount || 0) * (candidate.disaggNodesPerRack || 0);
         if (total > 0) candidate.nodes = String(total);
         const topology = Object.assign({}, candidate, { nodes: String(total) });
-        if (total > 0 && !isUnsupportedDisconnectedDisaggTotal(topology) && (!candidate.witnessType || (isWitnessTypeLocked(topology) && candidate.witnessType !== 'Cloud'))) {
+        if (total > 0 && !isUnsupportedDisconnectedDisaggTotal(topology) && candidate.witnessType !== 'Disk' && (!candidate.witnessType || (isWitnessTypeLocked(topology) && candidate.witnessType !== 'Cloud'))) {
             candidate.witnessType = getDefaultWitnessType(topology);
             migrations.push('default witness type for disaggregated design');
         }
@@ -9706,6 +9846,15 @@ function prepareDesignerImport(imported) {
         if (safeKeys.has(key)) candidate[key] = imported.state[key];
         else skippedKeys.push(key);
     });
+    if (candidate.daRackAware && (candidate.daRackAware !== true || candidate.scenario !== 'connected'
+        || candidate.architecture !== 'disaggregated' || candidate.disaggStorageType !== 'fc_san'
+        || Number(candidate.disaggRackCount) !== 2 || !Number.isInteger(Number(candidate.disaggNodesPerRack))
+        || candidate.disaggNodesPerRack < 1 || candidate.disaggNodesPerRack > 8)) {
+        return { ok: false, message: 'Rack-aware SAN requires a connected Fibre Channel design with two racks and 1-8 machines per rack.' };
+    }
+    if (candidate.daIscsiAuth != null && !['None', 'CHAP'].includes(candidate.daIscsiAuth)) {
+        return { ok: false, message: 'Unsupported iSCSI authentication type. Choose None or CHAP.' };
+    }
     const migrations = migrateDesignerState(candidate);
 
     const supportedScenarios = new Set(['connected', 'disconnected', 'rackscale', 'm365local']);
@@ -9946,6 +10095,8 @@ function checkForSizerImport() {
             if (payload.disaggRackCount) state.disaggRackCount = payload.disaggRackCount;
             if (payload.disaggNodesPerRack) state.disaggNodesPerRack = payload.disaggNodesPerRack;
             if (payload.disaggSpineCount) state.disaggSpineCount = payload.disaggSpineCount;
+            state.daRackAware = payload.daRackAware === true;
+            migrateDesignerState(state);
         }
 
         // Update UI to reflect imported values
@@ -9958,6 +10109,7 @@ function checkForSizerImport() {
         // downstream DA2/DA3 cards visually appear unselected.
         if (payload.architecture === 'disaggregated' && typeof restoreDisaggregatedUI === 'function') {
             restoreDisaggregatedUI();
+            if (state.disaggRackCount && state.disaggNodesPerRack) updateWitnessType();
         }
 
         saveStateToLocalStorage();
@@ -10043,7 +10195,7 @@ function mapDesignerToSizerClusterType() {
         return 'standard';
     }
     // Disaggregated architecture
-    if (state.architecture === 'disaggregated') return 'disaggregated';
+    if (state.architecture === 'disaggregated') return state.daRackAware ? 'rack-aware-san' : 'disaggregated';
     // Rack-aware scale
     if (state.scale === 'rack_aware') return 'rack-aware';
     // Single node
@@ -11541,7 +11693,7 @@ function updateBreadcrumbs() {
                 case 'step-da5': isComplete = Boolean(state.disaggOverridesConfirmed); break;
                 case 'step-da6': isComplete = Boolean(state.disaggIpConfigConfirmed); break;
                 case 'step-da7': isComplete = Boolean(state.disaggOverridesConfirmed); break;
-                case 'step-da8': isComplete = Boolean(state.disaggPortConfigConfirmed); break;
+                case 'step-da8': isComplete = Boolean(state.disaggPortConfigConfirmed) && !iscsiPlanError(); break;
             }
 
             item.classList.toggle('completed', isComplete);

@@ -1127,7 +1127,8 @@ function renderRack3D(config) { // eslint-disable-line no-redeclare, no-unused-v
 
     // Determine rack layout
     const isRackAware = config.clusterType === 'rack-aware';
-    const isDisaggregated = config.clusterType === 'disaggregated';
+    const rackSan = config.clusterType === 'rack-aware-san';
+    const isDisaggregated = rackSan || config.clusterType === 'disaggregated';
     let rackCount;
     if (isDisaggregated) {
         rackCount = config.disaggRackCount || 2;
@@ -1348,9 +1349,11 @@ function renderRack3D(config) { // eslint-disable-line no-redeclare, no-unused-v
         const twoRowNote = useTwoRows
             ? '<br><span style="color: var(--accent-blue);">Multi-row layout: racks are arranged in two rows for 5+ rack deployments, with the back row rotated 180° so server exhausts from both rows face each other into a shared hot aisle (hot-aisle / cold-aisle orientation).</span>'
             : '';
-        const disaggSanNote = isDisaggregated
-            ? '<br><br>Note: Each rack has a \'SAN appliance\' shown for graphical representation, in practice your SAN array will be consolidated in a separate rack(s), this is for illustration purposes only.'
-            : '';
+        const disaggSanNote = rackSan
+            ? '<br>Each zone has one SAN array with synchronous replication between arrays.'
+            : isDisaggregated
+                ? '<br><br>Note: Each rack has a \'SAN appliance\' shown for graphical representation, in practice your SAN array will be consolidated in a separate rack(s), this is for illustration purposes only.'
+                : '';
         infoText.innerHTML = 'Interactive 3D preview of the estimated rack layout. Each server machine occupies 2U, ToR switches occupy 1U each. The cables from each machine to the ToR switches are not shown.<br><span id="rack-viz-rackaware-note" style="display:none;">Rack-aware deployments show balanced distribution of machines across two cabinets, in real deployments these can be in separate rooms or datacenter locations.<br></span>' + twoRowNote + disaggSanNote + '<br>⚠️ This is an approximate representation only, contact your preferred hardware OEM partner for detailed physical space requirements for their Azure Local solutions.';
     }
 

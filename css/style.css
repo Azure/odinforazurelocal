@@ -1027,6 +1027,32 @@ header .header-description {
     font-weight: 600;
 }
 
+.san-plan-fields,
+#da-iscsi-nodes > div {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 14px;
+    margin-block: 12px;
+}
+
+#da-iscsi-plan input,
+#da-iscsi-auth,
+#disk-witness-lun-id {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--glass-border);
+    border-radius: 6px;
+    background: var(--card-bg);
+    color: var(--text-primary);
+}
+
+#da-iscsi-error,
+#disk-witness-error {
+    color: var(--danger);
+}
+
 .option-card-title {
     display: block;
     margin-bottom: 0.5rem;

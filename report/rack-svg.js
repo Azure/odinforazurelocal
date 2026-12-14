@@ -352,8 +352,14 @@
         return parts.join('\n');
     }
 
+    function fcArrayLabels(rackAware, side) {
+        return rackAware
+            ? ['SAN Array ' + side + ' — Zone ' + side, 'FC fabrics A + B · MPIO']
+            : ['SAN Storage Array — Fabric ' + side, 'FC 32G / Connected to FC Switch ' + side + ' in each rack'];
+    }
+
     // ── Disaggregated Rack SVG Generator ──
-    // config: { storageType, backupEnabled, rackCount, nodesPerRack, spineCount, rackAsns }
+    // config: { storageType, backupEnabled, rackCount, nodesPerRack, spineCount, rackAsns, rackAware }
     function generateDisaggregatedRackSvg(config) {
         const storageType = config.storageType || 'fc_san';
         const backupEnabled = config.backupEnabled || false;
@@ -376,6 +382,7 @@
         };
 
         const hasFC = storageType === 'fc_san';
+        const rackAware = hasFC && config.rackAware && rackCount === 2;
         const hasIscsi = storageType === 'iscsi_4nic' || storageType === 'iscsi_6nic';
         const fcDevices = hasFC ? 2 : 0;  // FC Switch A + B per rack
 
@@ -492,7 +499,8 @@
             const rx = padX + disaggOffsetX + r * (outerRackW + rackGap);
 
             // Rack label
-            parts.push('<text x="' + (rx + outerRackW / 2) + '" y="' + (racksY - 4) + '" text-anchor="middle" font-size="' + (LABEL_FONT + 1) + '" font-weight="600" fill="#ccc">Rack ' + (r + 1) + ' (ASN ' + rackAsn + ')</text>');
+            const zone = rackAware ? 'Zone ' + (r ? 'B' : 'A') + ' · ' : '';
+            parts.push('<text x="' + (rx + outerRackW / 2) + '" y="' + (racksY - 4) + '" text-anchor="middle" font-size="' + (LABEL_FONT + 1) + '" font-weight="600" fill="#ccc">' + zone + 'Rack ' + (r + 1) + ' (ASN ' + rackAsn + ')</text>');
 
             // Rack frame
             parts.push(drawRackFrame(rx, racksY, null));
@@ -577,12 +585,16 @@
             const sanBoxH = 30;
             const sanX1 = padX;
             const sanX2 = padX + sanBoxW + 20;
-            parts.push('<rect x="' + sanX1 + '" y="' + sanY + '" width="' + sanBoxW + '" height="' + sanBoxH + '" rx="4" fill="' + DC.SAN_ARRAY + '"/>');
-            parts.push('<text x="' + (sanX1 + sanBoxW / 2) + '" y="' + (sanY + 13) + '" text-anchor="middle" font-size="9" font-weight="600" fill="#fff">SAN Storage Array — Fabric A</text>');
-            parts.push('<text x="' + (sanX1 + sanBoxW / 2) + '" y="' + (sanY + 24) + '" text-anchor="middle" font-size="7" fill="rgba(255,255,255,0.5)">FC 32G / Connected to FC Switch A in each rack</text>');
-            parts.push('<rect x="' + sanX2 + '" y="' + sanY + '" width="' + sanBoxW + '" height="' + sanBoxH + '" rx="4" fill="' + DC.SAN_ARRAY + '"/>');
-            parts.push('<text x="' + (sanX2 + sanBoxW / 2) + '" y="' + (sanY + 13) + '" text-anchor="middle" font-size="9" font-weight="600" fill="#fff">SAN Storage Array — Fabric B</text>');
-            parts.push('<text x="' + (sanX2 + sanBoxW / 2) + '" y="' + (sanY + 24) + '" text-anchor="middle" font-size="7" fill="rgba(255,255,255,0.5)">FC 32G / Connected to FC Switch B in each rack</text>');
+            [sanX1, sanX2].forEach((x, index) => {
+                const [title, detail] = fcArrayLabels(rackAware, index ? 'B' : 'A');
+                parts.push('<rect x="' + x + '" y="' + sanY + '" width="' + sanBoxW + '" height="' + sanBoxH + '" rx="4" fill="' + DC.SAN_ARRAY + '"/>');
+                parts.push('<text x="' + (x + sanBoxW / 2) + '" y="' + (sanY + 13) + '" text-anchor="middle" font-size="9" font-weight="600" fill="#fff">' + title + '</text>');
+                parts.push('<text x="' + (x + sanBoxW / 2) + '" y="' + (sanY + 24) + '" text-anchor="middle" font-size="7" fill="rgba(255,255,255,0.5)">' + detail + '</text>');
+            });
+            if (rackAware) {
+                parts.push('<text x="' + (svgW / 2) + '" y="' + (sanY + 20) + '" text-anchor="middle" font-size="16" fill="#ccc">↔</text>');
+                parts.push('<text x="' + (svgW / 2) + '" y="' + (sanY + 47) + '" text-anchor="middle" font-size="10" fill="#ccc">Synchronous replication · Inter-rack RTT ≤ 5 ms</text>');
+            }
 
             // FC → SAN connector lines
             for (let fr = 0; fr < rackCount; fr++) {
@@ -833,7 +845,7 @@
     }
 
     // ── Disaggregated Rack Draw.io Generator ──
-    // config: { storageType, backupEnabled, rackCount, nodesPerRack, spineCount }
+    // config: { storageType, backupEnabled, rackCount, nodesPerRack, spineCount, rackAware }
     function generateDisaggregatedRackDrawio(config) {
         const storageType = config.storageType || 'fc_san';
         const backupEnabled = config.backupEnabled || false;
@@ -845,6 +857,7 @@
         const serviceLeafAsn = 65005;
 
         const hasFC = storageType === 'fc_san';
+        const rackAware = hasFC && config.rackAware && rackCount === 2;
         const hasIscsi = storageType === 'iscsi_4nic' || storageType === 'iscsi_6nic';
         const fcDevices = hasFC ? 2 : 0;
 
@@ -869,7 +882,7 @@
         const spineY = slY + slBoxH + 14;
         const rackLabelH = 30;
         const racksTopY = spineY + spineBoxH + rackLabelH + 10;
-        const sanH = (hasFC || hasIscsi) ? 60 : 0;
+        const sanH = rackAware ? 84 : (hasFC || hasIscsi) ? 60 : 0;
         const legendH = 60;
 
         const pageW = Math.max(totalRacksW + padX * 2, 600);
@@ -923,7 +936,8 @@
             const ry = racksTopY;
 
             // Rack label
-            addCell('Rack ' + (r + 1) + ' (ASN ' + rackAsn + ')', rx, ry - 22, rackW, 20,
+            const zone = rackAware ? 'Zone ' + (r ? 'B' : 'A') + ' · ' : '';
+            addCell(zone + 'Rack ' + (r + 1) + ' (ASN ' + rackAsn + ')', rx, ry - 22, rackW, 20,
                 'text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fillColor=none;strokeColor=none;fontColor=#cccccc;fontSize=11;fontStyle=1;');
 
             // Rack frame
@@ -978,10 +992,14 @@
             const sanBoxH = 40;
             const sanX1 = racksStartX;
             const sanX2 = racksStartX + sanBoxW + 20;
-            addCell('SAN Storage Array — Fabric A\\nFC 32G / Connected to FC Switch A in each rack', sanX1, sanY, sanBoxW, sanBoxH,
-                'rounded=1;whiteSpace=wrap;html=1;fillColor=#6d28d9;strokeColor=#7c3aed;fontColor=#FFFFFF;fontSize=9;fontStyle=1;arcSize=6;');
-            addCell('SAN Storage Array — Fabric B\\nFC 32G / Connected to FC Switch B in each rack', sanX2, sanY, sanBoxW, sanBoxH,
-                'rounded=1;whiteSpace=wrap;html=1;fillColor=#6d28d9;strokeColor=#7c3aed;fontColor=#FFFFFF;fontSize=9;fontStyle=1;arcSize=6;');
+            [sanX1, sanX2].forEach((x, index) => {
+                addCell(fcArrayLabels(rackAware, index ? 'B' : 'A').join('<br>'), x, sanY, sanBoxW, sanBoxH,
+                    'rounded=1;whiteSpace=wrap;html=1;fillColor=#6d28d9;strokeColor=#7c3aed;fontColor=#FFFFFF;fontSize=9;fontStyle=1;arcSize=6;');
+            });
+            if (rackAware) {
+                addCell('← Synchronous replication → · Inter-rack RTT ≤ 5 ms', racksStartX, sanY + sanBoxH, totalRacksW, 24,
+                    'text;html=1;align=center;verticalAlign=middle;fillColor=none;strokeColor=none;fontColor=#cccccc;fontSize=11;fontStyle=1;');
+            }
         } else if (hasIscsi) {
             const iscsiBoxW = (totalRacksW - 20) / 2;
             const iscsiBoxH = 40;
@@ -994,7 +1012,7 @@
         }
 
         // Legend
-        const legendY = sanY + (sanH > 0 ? 56 : 16);
+        const legendY = sanY + (sanH > 0 ? sanH - 4 : 16);
         const legendItems = [
             { color: '#aaaaaa', label: 'Server Node' },
             { color: '#444444', label: 'Leaf Switch' },

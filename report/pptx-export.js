@@ -83,6 +83,20 @@
             customExtract: extractPhysicalTopology
         },
         {
+            title: 'SAN Deployment',
+            requireDisagg: true,
+            match: [],
+            customExtract: function(blocks) {
+                const san = blocks.find(block => block.title === 'SAN Deployment');
+                if (!san) return null;
+                return {
+                    bullets: san.rows.map(row => ({ text: row.label + ': ' + row.value, lvl: 1 })),
+                    paginateBullets: true,
+                    bulletSz: san.rows.length > 16 ? 900 : 1100
+                };
+            }
+        },
+        {
             title: 'Node Configuration',
             match: [
                 'Rack Aware TOR Architecture',
@@ -1535,7 +1549,7 @@
     // (one rounded square per property with a related icon, label, and value)
     // instead of a bullet list. Returns a `bodySvgString` so the slide
     // builder picks the SVG-only layout.
-    function extractScenarioScale() {
+    function extractScenarioScale(blocks) {
         const s = (typeof window.__odinGetReportState === 'function')
             ? window.__odinGetReportState() : null;
         if (!s) return null;
@@ -1566,10 +1580,11 @@
             ? (parseInt(s.disaggPortCount, 10) || '\u2014')
             : (parseInt(s.ports, 10) || '\u2014');
 
-        let witnessLabel = '\u2014';
-        if (s.cloudWitness === 'cloud_witness') witnessLabel = 'Cloud Witness';
-        else if (s.cloudWitness === 'no_witness') witnessLabel = 'No Witness';
-        else if (s.cloudWitness) witnessLabel = String(s.cloudWitness);
+        const scenario = blocks.find(block => block.title === 'Scenario & Scale');
+        const witness = scenario && scenario.rows.find(row => row.label === 'Witness');
+        const witnessLabel = witness ? witness.value
+            : s.cloudWitness === 'cloud_witness' ? 'Cloud Witness'
+                : s.cloudWitness === 'no_witness' ? 'No Witness' : s.cloudWitness || '\u2014';
 
         const cards = [
             { icon: 'cloud',     label: 'Scenario',     value: (s.scenario || '\u2014') === 'connected' ? 'Connected' : 'Disconnected' },

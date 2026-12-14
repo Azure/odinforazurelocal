@@ -913,8 +913,13 @@
                         <h2>Instance Scale</h2>
                     </div>
                     <p style="margin: 0 0 16px 0; color: var(--text-secondary); font-size: 14px;">
-                        Configure the number of racks and machines per rack. Maximum 64 machines total, constrained by storage type and backup selection.
+                        Standard SAN supports up to 64 machines, constrained by storage type and backup selection.
                     </p>
+                    <div id="da-rack-aware-options" class="hidden">
+                        <label><input type="checkbox" id="da-rack-aware" onchange="selectDisaggOption('rackAware', this.checked)"> Rack-aware SAN (preview)</label>
+                        <p>New FC deployments only. Use two equal zones with 1-8 machines each, synchronously replicated arrays, at most 5 ms round-trip latency and a dedicated 1 GB Disk witness. Deploy through the Azure portal.</p>
+                        <p id="da-zone-plan" aria-live="polite"></p>
+                    </div>
                     <div style="display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 16px;">
                         <div style="flex: 1; min-width: 200px;">
                             <label style="display: block; margin-bottom: 0.5rem; font-size: 0.9rem; font-weight: 600; color: var(--text-primary);">Number of Racks</label>
@@ -932,7 +937,7 @@
                         <div style="flex: 1; min-width: 200px;">
                             <label style="display: block; margin-bottom: 0.5rem; font-size: 0.9rem; font-weight: 600; color: var(--text-primary);">Machines per Rack</label>
                             <div style="display: flex; align-items: center; gap: 12px;">
-                                <input type="range" id="da-nodes-per-rack" min="1" max="16" value="16" style="flex: 1;"
+                                <input type="range" id="da-nodes-per-rack" aria-label="Machines per Rack" min="1" max="16" value="16" style="flex: 1;"
                                     oninput="selectDisaggOption('nodesPerRack', parseInt(this.value))">
                                 <span id="da-nodes-per-rack-value" style="font-size: 1.2rem; font-weight: 700; color: var(--accent-blue); min-width: 30px; text-align: center;">16</span>
                             </div>
@@ -1172,6 +1177,17 @@
                     </div>
 
                     <!-- Port Count Selection (mirrors HCI Step 5 card layout) -->
+                    <div id="da-iscsi-plan" class="hidden">
+                        <label for="da-iscsi-auth">iSCSI Configuration (Azure portal) &mdash; authentication</label>
+                        <select id="da-iscsi-auth" onchange="selectDisaggOption('iscsiAuth', this.value)">
+                            <option value="">Off</option>
+                            <option value="None">None</option>
+                            <option value="CHAP">CHAP</option>
+                        </select>
+                        <p>When enabled, enter each machine's source IPv4 addresses for the Path A/B subnets in DA8 overrides. Enter credentials only in the Azure portal. ODIN ARM output is unavailable for per-node plans.</p>
+                        <div id="da-iscsi-nodes"></div>
+                        <p id="da-iscsi-error" role="alert"></p>
+                    </div>
                     <div id="da8-port-count-section">
                         <h4 style="margin: 1rem 0 0.5rem 0;">Network Ports Per Node</h4>
                         <p style="margin: 0 0 12px 0; color: var(--text-secondary); font-size: 0.9rem;">Select the total number of Ethernet network ports per node. FC HBA and BMC ports are separate and not counted here.</p>
@@ -1605,7 +1621,7 @@
                 <section class="step" id="step-3-5">
                     <div class="step-header">
                         <span class="step-number">05.5</span>
-                        <h2>Cloud Witness Type</h2>
+                        <h2>Witness Type</h2>
                         <a href="https://learn.microsoft.com/windows-server/failover-clustering/deploy-quorum-witness" target="_blank" class="step-info-link" title="Learn about Cloud Witness">ℹ️</a>
                     </div>
                     <div id="witness-info" class="info-box visible" style="margin-bottom:1.5rem;">
@@ -1633,6 +1649,10 @@
                             <h3>No Witness</h3>
                             <p>No witness configuration</p>
                         </div>
+                        <button type="button" class="option-card hidden" data-value="Disk" onclick="selectOption('witnessType', 'Disk')">
+                            <span class="option-card-title">Disk witness</span>
+                            <span class="option-card-description">Dedicated 1 GB SAN LUN. Select Disk on the portal Advanced tab. ODIN ARM output is unavailable.</span>
+                        </button>
                     </div>
                 </section>
 
@@ -2664,7 +2684,12 @@
                             Enter the LUN identifiers your SAN array has pre-provisioned for the Infrastructure_1 volume and the Cluster Performance History volume. Both values are <strong>required</strong> — they map directly to <code>infraVolLunId</code> and <code>infraPerfLunId</code> in the <code>create-cluster-san</code> ARM parameters file.
                             <a href="https://learn.microsoft.com/en-us/azure/azure-local/deploy/deployment-azure-resource-manager-template-disaggregated" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue); text-decoration: none;" aria-label="Open Azure Local disaggregated storage documentation in a new tab" title="Docs: Disaggregated storage — LUN IDs">&#9432;</a>
                         </p>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                        <div class="san-plan-fields">
+                            <div id="disk-witness-plan" class="hidden">
+                                <label for="disk-witness-lun-id">Dedicated 1 GB Disk witness LUN ID (required)</label>
+                                <input id="disk-witness-lun-id" type="text" aria-describedby="disk-witness-error" oninput="state.diskWitnessLunId = this.value.trim() || null; updateUI(); saveStateToLocalStorage()">
+                                <p id="disk-witness-error" role="alert"></p>
+                            </div>
                             <div>
                                 <label for="infra-vol-lun-id" style="display: block; margin-bottom: 6px; color: var(--text-primary); font-size: 0.875rem; font-weight: 500;">Infrastructure_1 Volume SAN LUN ID <span style="color: var(--danger, #ef4444);" aria-hidden="true">*</span></label>
                                 <input type="text" id="infra-vol-lun-id" oninput="updateInfraVolLunId()" onblur="updateInfraVolLunId()" placeholder="e.g. LUN1234567890ABCDEF" required aria-required="true" aria-describedby="infra-vol-lun-id-error" autocomplete="off" spellcheck="false" style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--glass-border); background: var(--card-bg); color: var(--text-primary); font-family: var(--font-mono, monospace); font-size: 0.875rem;">
