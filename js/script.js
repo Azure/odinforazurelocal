@@ -8849,6 +8849,7 @@ function isWitnessTypeLocked(s = state) {
 function getDefaultWitnessType(s = state) {
     if (s.daRackAware) return 'Disk';
     if (isUnsupportedDisconnectedDisaggTotal(s)) return null;
+    if (s.architecture === 'disaggregated' && s.witnessType === 'Disk') return 'Disk';
     if (isWitnessTypeLocked(s)) return 'Cloud';
     return s.nodes ? 'NoWitness' : null;
 }
