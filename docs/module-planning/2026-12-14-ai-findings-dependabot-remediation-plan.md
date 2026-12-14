@@ -45,6 +45,18 @@ audit gate alone does not verify either fix. Follow the existing
 | 2. [#332](https://github.com/Azure/odinforazurelocal/pull/332) | CodeQL and setup-node updates. Two PDF UI cases failed and PPTX smoke was skipped. | Review and carry over the immutable action pins without changing inputs or intended runtimes. Compare PDF results against baseline and require both full UI and PPTX jobs to finish. |
 | 3. [#339](https://github.com/Azure/odinforazurelocal/pull/339) | [Alert 53](https://github.com/Azure/odinforazurelocal/security/dependabot/53), medium: ESLint's dependency tree includes glob 7.2.3. HTML Validate already uses glob 14.0.6. | Remove the legacy path through a compatible parent upgrade. Do not force glob 14 under glob 7 consumers. This PR leaves the vulnerable nested minimatch in place, so it does not replace #330. |
 
+### When a Dependabot version is not yet available locally
+
+If a Dependabot PR proposes a newly published npm version that has not yet
+reached the local feed, an approved, temporary GitHub-hosted workflow can
+verify the published SHA-512 `dist.integrity` value against the PR's lockfile.
+Limit the check to the exact public package and version under review. Use no
+secrets or write permissions, do not install or execute the package, and
+remove the workflow after verification. Stop if the values differ.
+
+This check supports review only. Keep local feed settings unchanged and mark
+local validation blocked until `npm ci` and the required checks can run.
+
 ### ESLint compatibility gate
 
 PR #339 proposes ESLint 10.17.0, which requires `^20.19.0 || ^22.13.0 || >=24`.
