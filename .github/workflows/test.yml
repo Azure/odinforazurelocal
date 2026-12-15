@@ -23,6 +23,32 @@ permissions:
   checks: write
 
 jobs:
+  minimum-node:
+    name: Minimum Node.js 22.16.0
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup minimum Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.16.0'
+          cache: 'npm'
+
+      - name: Check locked dependency engines
+        run: npm ci --engine-strict
+
+      - name: Run development tools at the supported minimum
+        run: |
+          npm run lint:js
+          npm run lint:html
+          npm run lint:css
+          npm run test:runner
+
   lint:
     name: ESLint
     if: github.event_name != 'schedule'

@@ -35,7 +35,7 @@
 - **js-yaml**: NEVER allow `js-yaml` to regress below version **4.3.2**. Earlier 4.x releases have denial-of-service advisories, including the empty-merge-source CPU limit bypass in 4.3.1 (GHSA-2883-xcg3-v3hh). Pulled in transitively through ESLint and Puppeteer tooling; maintain the `">=4.3.2 <5.0.0"` override.
 - **nanoid**: Maintain the `>=3.3.17 <4.0.0` override. Patched 3.3.17 is available; the temporary GHSA-2v37-7h3g-55p8 audit exception has been removed and must not be reinstated.
 - **postcss**: NEVER allow `postcss` to regress below version **8.5.25**. Earlier releases permit source-map path traversal or disclosure. Pulled in transitively through Stylelint; maintain the `">=8.5.25"` override.
-- **puppeteer**: NEVER allow `puppeteer` to regress below version **25.17.0**. This preserves the removal of vulnerable `extract-zip` and upgrades Chromium BiDi to a dependency path supporting patched Zod 4.x. Puppeteer 25 is ESM-only and requires Node.js 22.12.0 or newer; keep the dynamic imports in the CommonJS test scripts and the matching `engines.node` floor in `package.json`.
+- **puppeteer**: NEVER allow `puppeteer` to regress below version **25.17.0**. This preserves the removal of vulnerable `extract-zip` and upgrades Chromium BiDi to a dependency path supporting patched Zod 4.x. Puppeteer 25 is ESM-only; keep the dynamic imports in the CommonJS test scripts. The full toolchain requires Node.js `^22.16.0 || >=24`; keep the minimum-version CI job aligned with `engines.node`.
 - **Dependency audit**: Block all high and critical findings, including transitive development dependencies. Do not reinstate the exception for withdrawn picomatch advisory GHSA-fc5q-39xc-vjpf. See `CONTRIBUTING.md`.
 
 ## GitHub Pages Publication (`_config.yml`)

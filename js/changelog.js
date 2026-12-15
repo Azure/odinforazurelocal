@@ -73,7 +73,7 @@ function showChangelog() { // eslint-disable-line no-unused-vars
                     <div style="font-size: 13px; color: var(--text-secondary);">December 15, 2026</div>
                     <ul>
                         <li>PowerPoint exports continue long sizing notes and workload lists across slides, retain GPU details and subtotals, and show higher-contrast advisory labels.</li>
-                        <li>Selected Designer cards show keyboard focus. Sizer dialogs have named close buttons and return focus when dismissed.</li>
+                        <li>Selected Designer cards show keyboard focus. Sizer dialogs have named close buttons and return focus when dismissed. Workload actions wrap on small screens.</li>
                         <li>Use outbound guide diagram controls by keyboard or touch. The embedded guide fits smaller screens better.</li>
                     </ul>
                 </div>

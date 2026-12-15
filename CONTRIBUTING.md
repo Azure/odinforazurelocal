@@ -79,6 +79,12 @@ command starts a loopback-only server on an available port and cleans it up
 afterward. Both modes wait for an explicit completion signal and require a
 boolean `passed` result on every detail record, consistent with the aggregate counts.
 
+Development tools require Node.js `^22.16.0 || >=24` (22.16.0 or newer
+within 22.x, or 24 and later). The locked HTML validation tools exclude
+Node 23. Run `npm ci --engine-strict` to check the dependency graph.
+CI tests the exact minimum separately from the regular Node 22 jobs.
+Using the static site does not require Node.js.
+
 Run `npm run test:runner` to exercise delayed completion, failed assertions,
 browser exceptions, rejected promises, invalid results, and timeout handling.
 Results are written to `test-results/` and `test-results/http/`; browser failures

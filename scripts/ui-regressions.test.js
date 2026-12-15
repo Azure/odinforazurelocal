@@ -148,6 +148,34 @@ test('Outbound guide reveals keyboard actions and sizes embedded navigation', as
     });
 });
 
+test('Sizer workload actions fit the page and remain keyboard accessible on narrow screens', async t => {
+    await visit(t, '/sizer/?ui=workload-actions', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        const header = page.locator('.workload-scenarios-header');
+        const actions = header.getByRole('button');
+        await expect(actions).toHaveCount(5);
+        for (const [width, height] of [[375, 667], [320, 568], [768, 1024], [1280, 900]]) {
+            await page.setViewportSize({ width, height });
+            for (let theme = 0; theme < 2; theme++) {
+                const { scrollWidth, clientWidth } = await page.locator('html').evaluate(el =>
+                    ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+                assert.ok(scrollWidth <= clientWidth, `Sizer is ${scrollWidth}px wide at ${clientWidth}px`);
+                const bounds = await header.boundingBox();
+                await header.getByRole('link').focus();
+                for (const button of await actions.all()) {
+                    const box = await button.boundingBox();
+                    assert.ok(box.x >= bounds.x - 1 && box.x + box.width <= bounds.x + bounds.width + 1);
+                    if (await button.isEnabled()) {
+                        await page.keyboard.press('Tab');
+                        await expect(button).toBeFocused();
+                    }
+                }
+                await page.locator('#theme-toggle').click();
+            }
+        }
+    });
+});
+
 test('Sizer dialog close controls have descriptive names and support keyboard activation', async t => {
     await visit(t, '/sizer/?ui=dialog-names', async page => {
         await page.getByRole('button', { name: 'Skip', exact: true }).click();

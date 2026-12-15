@@ -12,11 +12,13 @@ for the current release decision.
 
 ### Fixed
 
+- **Sizer on mobile** - Workload Scenarios actions wrap onto additional rows so import, export and reset controls fit narrow screens without horizontal scrolling.
 - **PowerPoint exports** - Sizing notes and workloads now flow onto continuation slides according to the available text space. Long recommendations, GPU pool details and subtotals are retained, and advisory labels have higher contrast.
 - **Keyboard and mobile access** - Selected Designer cards retain a visible focus outline. Outbound guide diagram controls appear on keyboard focus and touch devices, and the embedded mobile sidebar no longer reserves a full viewport. Sizer dialog close buttons have descriptive names and return focus on dismissal.
 
 ### Development tooling
 
+- **Node.js compatibility** - Development now requires Node.js 22.16.0 or later in 22.x, or Node.js 24 and later. This excludes Node 23 and matches the locked HTML validation tools. CI checks the exact minimum with strict engine enforcement. Browser requirements are unchanged.
 - Update HTML Validate's nested minimatch to 11.0.10 and refresh GitHub Actions pins. CI installs locked dependencies and blocks all high and critical audit findings after removal of the withdrawn picomatch advisory exception.
 
 ## [0.23.11] - 2026-12-14

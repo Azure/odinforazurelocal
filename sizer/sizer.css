@@ -698,6 +698,10 @@ header .header-description {
         grid-template-columns: 1fr;
         row-gap: 12px;
     }
+
+    .workload-scenarios-header .section-header-actions {
+        display: flex;
+    }
 }
 
 .panel-section h2 {

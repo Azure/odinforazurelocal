@@ -13,10 +13,10 @@
 - [#332](https://github.com/Azure/odinforazurelocal/pull/332): applied the
   setup-node 7.2.0 and CodeQL 4.39.5 pins. CI installs from the lockfile and
   fails after exhausted retries. Both previously failing disaggregated PDF
-  cases passed before and after the changes. Hosted CI remains unverified.
+  cases passed before and after the changes. Hosted CI passed at `f54d5d4`.
 - [#339](https://github.com/Azure/odinforazurelocal/pull/339): deferred.
   Required package versions were unavailable locally. Retain the current
-  Node range and ESLint configuration. The live audit still reports glob
+  ESLint configuration. The live audit still reports glob
   7.2.3 (alert 53); do not close this PR as superseded.
 
 ### Local validation
@@ -25,7 +25,9 @@ Baseline `ea0b6d6`, Node 26.13.0, npm 11.20.0. File mode passed 1,764/1,764;
 HTTP 2,063/2,063; runner 12/12; audit policy 11/11; real-control UI 54/54.
 HTML and CSS lint passed, JS lint had three existing warnings and no errors.
 The live audit returned six moderate findings and no high or critical findings.
-The complete release matrices and minimum-runtime checks remain pending.
+At `f54d5d4`, 13 Designer and 18 Sizer scenarios passed. Additional checks
+found mobile overflow and a runtime mismatch (below). Manual GPU capacity
+reductions retain explicit warnings; no policy change is planned here.
 
 PowerPoint package and XML smoke checks passed, including all 50 long notes,
 mixed workloads, FC and iSCSI. Native PowerPoint opened the 125-slide HCI
@@ -135,9 +137,12 @@ Record each required check for the #330 graph (excluding deferred #339) as **Pas
 ### ESLint compatibility gate
 
 PR #339 proposes ESLint 10.17.0, which requires `^20.19.0 || ^22.13.0 || >=24`.
-ODIN declares `>=22.12.0`, including Node 22.12.x and 23.x. The proposed
-intersection is `^22.13.0 || >=24`, **not** `>=22.13.0`. Confirm all other
-dependencies support it before requesting approval. PR #339's original lint
+The locked HTML Validate and stylish packages already require at least
+22.16 on Node 22 and exclude Node 23. Strict installation failed on
+22.12.0 and passed on 22.16.0. Set `engines.node` in the manifest and
+lockfile to the approved `^22.16.0 || >=24`, document the developer impact,
+and add a strict minimum-runtime job to `.github/workflows/test.yml` while
+retaining the existing Node 22 checks. PR #339's original lint
 job installed `eslint@8` over the declared dependency, so that green result
 does not validate ESLint 10.
 
@@ -168,6 +173,11 @@ The live audit reported no high or critical advisories.
 No dependency update is needed. Do not reinstate the nanoid exception.
 
 ## 3. Fix keyboard access, embedded layout and Sizer metadata
+
+Release validation found a 398px Sizer document at 375px. Cover the
+Workload Scenarios actions in `scripts/ui-regressions.test.js`, restore
+wrapping in `sizer/sizer.css` on mobile, and verify both themes and the
+desktop layout before updating the 0.23.12 release notes.
 
 PR #341 review: update the UI regression for the current and previous
 release entries, restore focus by workload ID after saving an edit, and
