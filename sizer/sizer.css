@@ -2086,7 +2086,7 @@ input.disk-size-input {
     }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1400px) {
     .odin-tab-nav {
         padding: 0 8px;
     }
@@ -2101,6 +2101,30 @@ input.disk-size-input {
         gap: 6px;
     }
     
+    .odin-tab-btn {
+        padding-inline: 10px;
+    }
+
+    .nav-theme-toggle {
+        padding: 6px 8px;
+        font-size: 14px;
+    }
+}
+
+@media (max-width: 1199px) {
+    .nav-feedback-text,
+    .nav-help-text,
+    .nav-optout-text {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+@media (max-width: 959px) {
     .odin-tab-logo span {
         display: none;
     }
@@ -2119,18 +2143,9 @@ input.disk-size-input {
     .odin-tab-badge {
         display: none;
     }
+}
 
-    .nav-theme-toggle {
-        padding: 6px 8px;
-        font-size: 14px;
-    }
-
-    .nav-feedback-text,
-    .nav-help-text,
-    .nav-optout-text {
-        display: none;
-    }
-
+@media (max-width: 768px) {
     body {
         padding-top: var(--nav-height);
     }

@@ -188,6 +188,11 @@ Exercise synthetic counters through the real stats bar, stack narrow Sizer
 statistics, and remove `needs: test` from the standalone PowerPoint job so
 an unrelated UI failure cannot suppress its result.
 
+At 1280px the hosted browser wrapped desktop navigation labels beyond the
+56px bar. Check every Sizer navigation control against the bar at tablet and
+desktop widths, reduce horizontal spacing, and switch to compact navigation
+before labels wrap. Keep the full opt-out visibility assertion.
+
 PR #341 review: update the UI regression for the current and previous
 release entries, restore focus by workload ID after saving an edit, and
 budget a compact workload label on continuation slides. Verify with the

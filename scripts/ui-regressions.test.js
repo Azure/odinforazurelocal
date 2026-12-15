@@ -156,7 +156,7 @@ test('Sizer populated statistics and keyboard-accessible workload actions fit na
         const header = page.locator('.workload-scenarios-header');
         const actions = header.getByRole('button');
         await expect(actions).toHaveCount(5);
-        for (const [width, height] of [[375, 667], [320, 568], [768, 1024], [1280, 900]]) {
+        for (const [width, height] of [[375, 667], [320, 568], [768, 1024], [1024, 768], [1200, 900], [1280, 900], [1440, 900]]) {
             await page.setViewportSize({ width, height });
             for (let theme = 0; theme < 2; theme++) {
                 const { scrollWidth, clientWidth } = await page.locator('html').evaluate(el =>
@@ -164,6 +164,15 @@ test('Sizer populated statistics and keyboard-accessible workload actions fit na
                 assert.ok(scrollWidth <= clientWidth, `Sizer is ${scrollWidth}px wide at ${clientWidth}px`);
                 const stats = await page.locator('.stats-container').boundingBox();
                 assert.ok(stats.x >= 0 && stats.x + stats.width <= clientWidth, `Statistics clipped at ${width}px`);
+                const clipped = await page.locator('.odin-tab-container').evaluate(nav => {
+                    const bar = nav.getBoundingClientRect();
+                    return Array.from(nav.children).filter(control => {
+                        const box = control.getBoundingClientRect();
+                        return box.top < bar.top || box.bottom > bar.bottom || box.left < 0 || box.right > document.documentElement.clientWidth;
+                    }).map(control => control.id || control.textContent.trim());
+                });
+                assert.deepEqual(clipped, [], `Navigation outside the bar at ${width}px: ${clipped.join(', ')}`);
+                await expect(page.locator('#nav-optout-checkbox')).toHaveAccessibleName('Page views opt-out');
                 await expect(page.locator('#nav-optout')).toBeInViewport({ ratio: 1 });
                 const bounds = await header.boundingBox();
                 await header.getByRole('link').focus();

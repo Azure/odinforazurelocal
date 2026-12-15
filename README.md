@@ -52,7 +52,7 @@ A browser-based planning toolkit for Azure Local (formerly Azure Stack HCI). ODI
 ### Version 0.23.12 - December 15, 2026
 
 - **PowerPoint exports** — Long sizing notes and workload lists continue across slides without losing GPU details or subtotals. Advisory labels are easier to read.
-- **Keyboard and mobile access** — See keyboard focus on selected Designer cards, return to the previous control after closing Sizer dialogs, and use diagram controls by keyboard or touch in the outbound guide. On small screens, Sizer statistics stack, workload actions wrap, and the embedded guide fits better.
+- **Keyboard and mobile access** — See keyboard focus on selected Designer cards, return to the previous control after closing Sizer dialogs, and use diagram controls by keyboard or touch in the outbound guide. Sizer navigation adapts to the screen width. On small screens, statistics stack, workload actions wrap, and the embedded guide fits better.
 
 See [version history](docs/version-history/README.md) for previous release summaries and [CHANGELOG.md](CHANGELOG.md) for the full change record.
 
