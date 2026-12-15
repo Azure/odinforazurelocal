@@ -71,19 +71,19 @@ function showChangelog() { // eslint-disable-line no-unused-vars
                 <div style="margin-bottom: 24px; padding: 16px; background: var(--subtle-bg); border-left: 4px solid var(--accent-blue); border-radius: 4px;">
                     <h4 style="margin: 0 0 8px 0; color: var(--accent-blue);">Version 0.23.12</h4>
                     <div style="font-size: 13px; color: var(--text-secondary);">December 15, 2026</div>
-                    <ul>
-                        <li>PowerPoint exports continue long sizing notes and workload lists across slides, retain GPU details and subtotals, and show higher-contrast advisory labels.</li>
-                        <li>Selected Designer cards show keyboard focus. Sizer dialogs have named close buttons and return focus when dismissed. Sizer navigation adapts to the screen width. On small screens, statistics stack and workload actions wrap.</li>
-                        <li>Use outbound guide diagram controls by keyboard or touch. The embedded guide fits smaller screens better.</li>
+                    <ul style="margin: 8px 0 0 0; padding-left: 20px; font-size: 13px; color: var(--text-secondary);">
+                        <li><strong>PowerPoint exports</strong> &mdash; long sizing notes and workload lists continue across slides. Exports retain GPU details and subtotals and show higher-contrast advisory labels.</li>
+                        <li><strong>Designer and Sizer</strong> &mdash; selected Designer cards show keyboard focus. Sizer dialogs have named close buttons and return focus when dismissed. Sizer navigation adapts to the screen width. On small screens, statistics stack and workload actions wrap.</li>
+                        <li><strong>Outbound connectivity</strong> &mdash; use outbound guide diagram controls by keyboard or touch. The embedded guide fits smaller screens better.</li>
                     </ul>
                 </div>
                 <div style="margin-bottom: 24px; padding: 16px; background: var(--subtle-bg); border-left: 4px solid var(--accent-blue); border-radius: 4px;">
                     <h4 style="margin: 0 0 8px 0; color: var(--accent-blue);">Version 0.23.11</h4>
                     <div style="font-size: 13px; color: var(--text-secondary);">December 14, 2026</div>
-                    <ul>
-                        <li>Plan a dedicated 1 GB Disk witness or a two-zone rack-aware FC SAN (preview) in new deployments.</li>
-                        <li>Record each machine's iSCSI Path A/B addresses and authentication type without credentials. Use the portal for per-node iSCSI or Disk witness.</li>
-                        <li>Azure Local 2610: US Gov Arizona (preview), revised reserved IP and outbound guidance, and corrected ARM witness values.</li>
+                    <ul style="margin: 8px 0 0 0; padding-left: 20px; font-size: 13px; color: var(--text-secondary);">
+                        <li><strong>New deployments</strong> &mdash; plan a dedicated 1 GB Disk witness or a two-zone rack-aware FC SAN (preview).</li>
+                        <li><strong>iSCSI</strong> &mdash; record each machine's iSCSI Path A/B addresses and authentication type without credentials. Use the portal for per-node iSCSI or Disk witness.</li>
+                        <li><strong>Azure Local 2610</strong> &mdash; US Gov Arizona (preview), revised reserved IP and outbound guidance, and corrected ARM witness values.</li>
                     </ul>
                 </div>
                 <div style="margin-bottom: 24px; padding: 16px; background: var(--subtle-bg); border-left: 4px solid var(--accent-blue); border-radius: 4px;">

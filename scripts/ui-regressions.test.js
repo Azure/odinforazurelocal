@@ -316,6 +316,12 @@ test('Sizer GA workloads retain scoped caveats through Add, Edit and Delete', { 
         await page.getByRole('button', { name: /What's New/ }).click();
         const changelog = page.getByRole('dialog', { name: "What's New", exact: true });
         await expect(changelog).toContainText('Current workload availability');
+        const listStyles = await changelog.locator('ul').evaluateAll(lists => lists.slice(0, 3).map(list => {
+            const style = getComputedStyle(list);
+            return [style.paddingLeft, style.marginTop, style.fontSize, style.color];
+        }));
+        assert.deepEqual(listStyles[0], listStyles[2]);
+        assert.deepEqual(listStyles[1], listStyles[2]);
         const latestRelease = changelog.locator('h4').first().locator('..');
         await expect(latestRelease).toContainText('Version 0.23.12');
         await expect(latestRelease).toContainText('December 15, 2026');
