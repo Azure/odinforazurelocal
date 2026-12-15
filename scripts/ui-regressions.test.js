@@ -27,7 +27,7 @@ after(async () => {
     if (server) await server.close();
 });
 
-async function visit(t, route, run) {
+async function visit(t, route, run, beforeNavigate) {
     console.log('UI:', t.name);
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const diagnostics = { pageErrors: [], failedRequests: [], failedResponses: [], consoleErrors: [] };
@@ -50,6 +50,7 @@ async function visit(t, route, run) {
     });
     const page = await context.newPage();
     try {
+        if (beforeNavigate) await beforeNavigate(page);
         await page.goto(server.url + route);
         await run(page, context);
         assert.deepEqual(diagnostics.pageErrors, [], 'No uncaught exceptions on the real page');
@@ -148,9 +149,10 @@ test('Outbound guide reveals keyboard actions and sizes embedded navigation', as
     });
 });
 
-test('Sizer workload actions fit the page and remain keyboard accessible on narrow screens', async t => {
+test('Sizer populated statistics and keyboard-accessible workload actions fit narrow screens', async t => {
     await visit(t, '/sizer/?ui=workload-actions', async page => {
         await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await expect(page.locator('#page-statistics .stat-value')).toHaveText(Array(7).fill('123,456'));
         const header = page.locator('.workload-scenarios-header');
         const actions = header.getByRole('button');
         await expect(actions).toHaveCount(5);
@@ -160,6 +162,8 @@ test('Sizer workload actions fit the page and remain keyboard accessible on narr
                 const { scrollWidth, clientWidth } = await page.locator('html').evaluate(el =>
                     ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
                 assert.ok(scrollWidth <= clientWidth, `Sizer is ${scrollWidth}px wide at ${clientWidth}px`);
+                const stats = await page.locator('.stats-container').boundingBox();
+                assert.ok(stats.x >= 0 && stats.x + stats.width <= clientWidth, `Statistics clipped at ${width}px`);
                 await expect(page.locator('#nav-optout')).toBeInViewport({ ratio: 1 });
                 const bounds = await header.boundingBox();
                 await header.getByRole('link').focus();
@@ -174,6 +178,29 @@ test('Sizer workload actions fit the page and remain keyboard accessible on narr
                 await page.locator('#theme-toggle').click();
             }
         }
+    }, async page => {
+        // Supply counters before the SDK loads so the layout never depends on live analytics.
+        await page.route('**/firebasejs/*/firebase-*-compat.js', route => route.fulfill({
+            contentType: 'application/javascript',
+            body: `
+                window.firebase = {
+                    apps: [{}],
+                    database: () => ({
+                        ref: () => ({
+                            set: async () => {},
+                            once: async () => ({ val: () => ({
+                                pageViews: 123456,
+                                formCompletions: {
+                                    designDocument: 123456, armDeployment: 123456, sizerCalculation: 123456,
+                                    switchConfigGenerated: 123456, qosAuditAnalyzed: 123456, s2dCalculation: 123456
+                                }
+                            }) })
+                        })
+                    })
+                };
+                firebase.database.ServerValue = { increment: value => value };
+            `
+        }));
     });
 });
 

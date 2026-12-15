@@ -2204,6 +2204,11 @@ input.disk-size-input {
 }
 
 @media (max-width: 480px) {
+    .stats-container {
+        grid-template-columns: minmax(0, 1fr);
+        max-width: 100%;
+    }
+
     .workload-card {
         display: grid;
         grid-template-columns: 40px minmax(0, 1fr);

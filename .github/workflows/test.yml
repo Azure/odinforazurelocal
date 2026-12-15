@@ -184,7 +184,6 @@ jobs:
     name: PPTX Export Smoke Test
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    needs: test
 
     steps:
       - name: Checkout code

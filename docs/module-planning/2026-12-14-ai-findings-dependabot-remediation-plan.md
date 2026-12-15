@@ -183,6 +183,11 @@ CI follow-up: avoid animating workload tile widths and navigation dimensions
 during resize and fit the final control at 320px. Check first-frame page bounds,
 then verify the edit dialog closes and reopens before keyboard submission.
 
+The hosted 320px screenshot showed populated statistics extending to 336px.
+Exercise synthetic counters through the real stats bar, stack narrow Sizer
+statistics, and remove `needs: test` from the standalone PowerPoint job so
+an unrelated UI failure cannot suppress its result.
+
 PR #341 review: update the UI regression for the current and previous
 release entries, restore focus by workload ID after saving an edit, and
 budget a compact workload label on continuation slides. Verify with the
