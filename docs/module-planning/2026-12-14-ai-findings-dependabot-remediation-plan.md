@@ -179,6 +179,10 @@ Workload Scenarios actions in `scripts/ui-regressions.test.js`, restore
 wrapping in `sizer/sizer.css` on mobile, and verify both themes and the
 desktop layout before updating the 0.23.12 release notes.
 
+CI follow-up: avoid animating workload tile widths and navigation dimensions
+during resize and fit the final control at 320px. Check first-frame page bounds,
+then verify the edit dialog closes and reopens before keyboard submission.
+
 PR #341 review: update the UI regression for the current and previous
 release entries, restore focus by workload ID after saving an edit, and
 budget a compact workload label on continuation slides. Verify with the

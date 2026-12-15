@@ -160,6 +160,7 @@ test('Sizer workload actions fit the page and remain keyboard accessible on narr
                 const { scrollWidth, clientWidth } = await page.locator('html').evaluate(el =>
                     ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
                 assert.ok(scrollWidth <= clientWidth, `Sizer is ${scrollWidth}px wide at ${clientWidth}px`);
+                await expect(page.locator('#nav-optout')).toBeInViewport({ ratio: 1 });
                 const bounds = await header.boundingBox();
                 await header.getByRole('link').focus();
                 for (const button of await actions.all()) {
@@ -189,12 +190,20 @@ test('Sizer dialog close controls have descriptive names and support keyboard ac
         await vm.click();
         await page.locator('#modal-submit-btn').click();
         const secondEdit = page.locator('#workloads-list').getByTitle('Edit', { exact: true }).nth(1);
+        const modal = page.locator('#add-workload-modal');
         await secondEdit.click();
+        await expect(modal).toHaveCSS('opacity', '1');
         await page.keyboard.press('Escape');
+        await expect(modal).toBeHidden();
         await expect(secondEdit).toBeFocused();
         await secondEdit.press('Enter');
+        await expect(modal).toHaveCSS('opacity', '1');
         await page.locator('#workload-name').fill('Updated second VM');
-        await page.locator('#modal-submit-btn').press('Enter');
+        const update = modal.getByRole('button', { name: 'Update Workload', exact: true });
+        await update.focus();
+        await expect(update).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(modal).toBeHidden();
         await expect(page.locator('#workloads-list')).toContainText('Updated second VM');
         await expect(secondEdit).toBeFocused();
         for (const [choice, label] of [[/^Connected/, 'Close region picker dialog'], [/^Disconnected/, 'Close Autonomous Cloud Endpoint dialog']]) {

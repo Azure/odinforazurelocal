@@ -12,7 +12,7 @@ for the current release decision.
 
 ### Fixed
 
-- **Sizer on mobile** - Workload Scenarios actions wrap onto additional rows so import, export and reset controls fit narrow screens without horizontal scrolling.
+- **Sizer on mobile** - Workload Scenarios actions wrap onto additional rows and tiles resize without horizontal scrolling. The navigation bar keeps the page-view opt-out control visible at 320px.
 - **PowerPoint exports** - Sizing notes and workloads now flow onto continuation slides according to the available text space. Long recommendations, GPU pool details and subtotals are retained, and advisory labels have higher contrast.
 - **Keyboard and mobile access** - Selected Designer cards retain a visible focus outline. Outbound guide diagram controls appear on keyboard focus and touch devices, and the embedded mobile sidebar no longer reserves a full viewport. Sizer dialog close buttons have descriptive names and return focus on dismissal.
 

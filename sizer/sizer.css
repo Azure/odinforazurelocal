@@ -94,7 +94,7 @@ body {
     font-weight: 500;
     cursor: pointer;
     border-radius: 8px;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease, color 0.2s ease;
     position: relative;
     text-decoration: none;
 }
@@ -146,7 +146,7 @@ body {
     cursor: pointer;
     font-size: 14px;
     margin-left: auto;
-    transition: all 0.2s;
+    transition: background-color 0.2s;
 }
 
 .nav-theme-toggle:hover {
@@ -749,7 +749,7 @@ header .header-description {
     border: 1px solid var(--glass-border);
     border-radius: 12px;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
     color: var(--text-primary);
     /* Centre multi-line labels (e.g. "Azure Virtual Desktop",
        "GitHub Enterprise Local") — without this they wrap left-aligned
@@ -2237,6 +2237,18 @@ input.disk-size-input {
 
     .power-rack-item {
         min-width: 0;
+    }
+}
+
+@media (max-width: 360px) {
+    .odin-tab-logo {
+        padding-right: 0;
+        margin-right: 0;
+        border-right: 0;
+    }
+
+    .odin-tab-btn {
+        padding-inline: 4px;
     }
 }
 
