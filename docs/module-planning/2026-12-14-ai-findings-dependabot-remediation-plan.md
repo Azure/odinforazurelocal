@@ -169,6 +169,11 @@ No dependency update is needed. Do not reinstate the nanoid exception.
 
 ## 3. Fix keyboard access, embedded layout and Sizer metadata
 
+PR #341 review: update the UI regression for the current and previous
+release entries, restore focus by workload ID after saving an edit, and
+budget a compact workload label on continuation slides. Verify with the
+real Sizer controls and an oversized GPU workload in the PowerPoint smoke test.
+
 Reproduce each behavior on rendered pages and extend
 `scripts/ui-regressions.test.js` before applying the fixes.
 

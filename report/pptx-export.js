@@ -902,31 +902,36 @@
             return { bullet, starts, height: paragraphHeight(starts.length) };
         }
 
-        function nextPage() {
+        function nextPage(label) {
             if (page.length) pages.push(page);
-            page = [];
-            used = 0;
+            page = label ? [label.bullet] : [];
+            used = label ? label.height : 0;
         }
 
         for (const group of content.sizerGroups) {
             const items = group.map(layout);
             const height = items.reduce((sum, item) => sum + item.height, 0);
             if (used + height > maxHeight) nextPage();
+            const label = height > maxHeight && group[0].continuationLabel
+                ? layout({ text: group[0].continuationLabel, lvl: 1 }) : null;
+            const continuationHeight = maxHeight - (label ? label.height : 0);
             for (const [index, item] of items.entries()) {
                 const { bullet, starts } = item;
                 // Keep the final detail and subtotal together for oversized workloads.
                 const pair = index === items.length - 2 ? item.height + items[index + 1].height : 0;
-                if (used + item.height > maxHeight || (pair <= maxHeight && used + pair > maxHeight)) nextPage();
-                if (item.height <= maxHeight) {
+                if (index && (used + item.height > maxHeight || (pair <= continuationHeight && used + pair > maxHeight))) {
+                    nextPage(label);
+                }
+                if (used + item.height <= maxHeight) {
                     page.push(bullet);
                     used += item.height;
                     continue;
                 }
                 // Reserve a line for a hard break at a page boundary. Slice styled
                 // runs by their original offsets so continuation text stays lossless.
-                const capacity = Math.floor((maxHeight - 1.2) / lineHeight) - 1;
+                const capacity = Math.floor((continuationHeight - 1.2) / lineHeight) - 1;
                 for (let i = 0; i < starts.length; i += capacity) {
-                    if (i) nextPage();
+                    if (i) nextPage(label);
                     const start = starts[i];
                     const end = starts[i + capacity] ?? bullet.text.length;
                     let offset = 0;
@@ -936,7 +941,7 @@
                         return { ...run, text };
                     }).filter(run => run.text);
                     page.push({ ...bullet, text: bullet.text.slice(start, end), runs, continued: i > 0 });
-                    used = paragraphHeight(Math.min(capacity, starts.length - i) + 1);
+                    used += paragraphHeight(Math.min(capacity, starts.length - i) + 1);
                 }
             }
         }
@@ -1849,7 +1854,14 @@
             } else {
                 headline = '\u2014';
             }
-            bullets.push({ text: name + ' (' + typeLabel + ') \u2014 ' + headline, lvl: 1 });
+            const compactName = Array.from(String(name).replace(/\s+/g, ' ').trim());
+            const identifier = compactName.length > 60
+                ? compactName.slice(0, 60).join('') + '\u2026 #' + (i + 1)
+                : compactName.join('') || 'Workload #' + (i + 1);
+            bullets.push({
+                text: name + ' (' + typeLabel + ') \u2014 ' + headline, lvl: 1,
+                continuationLabel: identifier + ' (continued)'
+            });
             if (wl.gpuWorkerSummary) {
                 String(wl.gpuWorkerSummary).split('; ').forEach(pool => bullets.push({ text: pool, lvl: 2 }));
             }

@@ -158,6 +158,17 @@ test('Sizer dialog close controls have descriptive names and support keyboard ac
         await expect(vm).toBeFocused();
         await vm.click();
         await page.locator('#modal-submit-btn').click();
+        await vm.click();
+        await page.locator('#modal-submit-btn').click();
+        const secondEdit = page.locator('#workloads-list').getByTitle('Edit', { exact: true }).nth(1);
+        await secondEdit.click();
+        await page.keyboard.press('Escape');
+        await expect(secondEdit).toBeFocused();
+        await secondEdit.press('Enter');
+        await page.locator('#workload-name').fill('Updated second VM');
+        await page.locator('#modal-submit-btn').press('Enter');
+        await expect(page.locator('#workloads-list')).toContainText('Updated second VM');
+        await expect(secondEdit).toBeFocused();
         for (const [choice, label] of [[/^Connected/, 'Close region picker dialog'], [/^Disconnected/, 'Close Autonomous Cloud Endpoint dialog']]) {
             const trigger = page.getByRole('button', { name: /Configure in Designer/ });
             for (const key of ['Space', 'Escape']) {
@@ -233,9 +244,15 @@ test('Sizer GA workloads retain scoped caveats through Add, Edit and Delete', { 
         const changelog = page.getByRole('dialog', { name: "What's New", exact: true });
         await expect(changelog).toContainText('Current workload availability');
         const latestRelease = changelog.locator('h4').first().locator('..');
-        await expect(latestRelease).toContainText('Version 0.23.11');
-        await expect(latestRelease).toContainText('December 14, 2026');
-        await expect(latestRelease).toContainText('rack-aware FC SAN');
+        await expect(latestRelease).toContainText('Version 0.23.12');
+        await expect(latestRelease).toContainText('December 15, 2026');
+        await expect(latestRelease).toContainText('PowerPoint exports');
+        await expect(latestRelease).toContainText('keyboard focus');
+        await expect(latestRelease).toContainText('outbound guide');
+        const previousRelease = changelog.locator('h4').nth(1).locator('..');
+        await expect(previousRelease).toContainText('Version 0.23.11');
+        await expect(previousRelease).toContainText('December 14, 2026');
+        await expect(previousRelease).toContainText('rack-aware FC SAN');
         await expect(latestRelease).not.toContainText('Unreleased');
         await expect(changelog.getByRole('link', { name: '#326', exact: true }))
             .toHaveAttribute('href', 'https://github.com/Azure/odinforazurelocal/issues/326');

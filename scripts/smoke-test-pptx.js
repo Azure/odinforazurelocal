@@ -74,6 +74,11 @@ const workloads = SEED_PAYLOAD.state.sizerWorkloads;
 for (let i = 1; i <= 6; i++) {
     workloads.push({ ...workloads[2], name: `GPU group ${i} ` + 'long workload name '.repeat(8).trim(), totalVcpus: 100 + i });
 }
+const oversized = {
+    ...workloads[2], name: 'Demo multi-slide GPU', totalVcpus: 107,
+    gpuWorkerSummary: Array.from({ length: 48 }, (_, i) => `Demo GPU pool ${i + 1}`).join('; ')
+};
+workloads.push(oversized);
 
 async function checkSanReports(page, reportPath) {
    const fc = {
@@ -347,7 +352,15 @@ async function checkSanReports(page, reportPath) {
         assert.equal(result.notes.length, sizingNotes.length);
         sizingNotes.forEach((note, i) => assert.equal(result.notes[i], note, `Sizing note ${i + 1} changed`));
         assert.ok(result.groups.length > 1, 'Workloads need continuation slides');
-        const rows = result.groups.flat();
+        const firstOversized = result.groups.findIndex(page => page[0].startsWith(oversized.name + ' ('));
+        assert.ok(firstOversized >= 0);
+        const continued = result.groups.slice(firstOversized + 1);
+        assert.ok(continued.length >= 2);
+        for (const page of continued) {
+            assert.equal(page[0], oversized.name + ' (continued)');
+            assert.ok(page.length > 1, 'Continuation label needs workload details');
+        }
+        const rows = result.groups.flatMap((page, i) => i > firstOversized ? page.slice(1) : page);
         for (const workload of workloads) {
             const headline = rows.shift();
             assert.ok(headline.startsWith(workload.name + ' ('), `Missing workload ${workload.name}`);
@@ -358,7 +371,11 @@ async function checkSanReports(page, reportPath) {
             }
             const subtotal = rows.shift();
             assert.ok(subtotal.startsWith(`Subtotal: ${workload.totalVcpus} vCPUs`));
-            assert.ok(group.includes(subtotal), 'Workload split despite fitting on one slide');
+            if (workload === oversized) {
+                assert.deepEqual(continued.at(-1).slice(-2), ['GPU Type: l40s (DDA)', subtotal]);
+            } else {
+                assert.ok(group.includes(subtotal), 'Workload split despite fitting on one slide');
+            }
         }
         assert.equal(rows.length, 0);
         if (result.advisoryStyleCount !== 2) {
