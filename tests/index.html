@@ -759,7 +759,7 @@
                 const logo = branding.querySelector('img');
                 const button = branding.querySelector('button');
                 return assert(
-                    globalThis.ODIN_VERSION === '0.23.11'
+                    globalThis.ODIN_VERSION === '0.23.12'
                         && WIZARD_VERSION === globalThis.ODIN_VERSION
                         && logo.getAttribute('src') === '../images/odin-logo.png'
                         && brandings[1].querySelector('img').getAttribute('src') === 'images/odin-logo.png'
@@ -7577,7 +7577,8 @@
                 + '<input id="disagg-rack-count" value="5"><input id="disagg-storage-type" value="iscsi_6nic">'
                 + '<select id="node-count"><option>15</option></select><select id="resiliency"></select>'
                 + '<div id="hadr-tip"><span></span></div><input id="storage-config">'
-                + '<div id="region-picker-modal"></div><div id="region-modal-overlay"></div>';
+                + '<div id="region-picker-modal"><button class="modal-close">Close region picker dialog</button></div>'
+                + '<div id="region-modal-overlay"></div>';
             document.body.prepend(fixture);
             try {
                 const racks = fixture.querySelector('#disagg-rack-count');

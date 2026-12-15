@@ -27,7 +27,7 @@ after(async () => {
     if (server) await server.close();
 });
 
-async function visit(t, route, run) {
+async function visit(t, route, run, beforeNavigate) {
     console.log('UI:', t.name);
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const diagnostics = { pageErrors: [], failedRequests: [], failedResponses: [], consoleErrors: [] };
@@ -50,6 +50,7 @@ async function visit(t, route, run) {
     });
     const page = await context.newPage();
     try {
+        if (beforeNavigate) await beforeNavigate(page);
         await page.goto(server.url + route);
         await run(page, context);
         assert.deepEqual(diagnostics.pageErrors, [], 'No uncaught exceptions on the real page');
@@ -93,6 +94,171 @@ async function downloadText(page, button) {
     const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
     return fs.readFile(await download.path(), 'utf8');
 }
+
+test('Selected Designer cards retain keyboard focus styling', async t => {
+    await visit(t, '/index.html?ui=card-focus', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        const connected = page.locator('#step-1 [data-value="connected"]');
+        const disconnected = page.locator('#step-1 [data-value="disconnected"]');
+        for (const width of [1280, 768, 375]) {
+            await page.setViewportSize({ width, height: 900 });
+            for (let theme = 0; theme < 2; theme++) {
+                await connected.click();
+                await page.mouse.move(0, 0);
+                await disconnected.focus();
+                await page.keyboard.press('Shift+Tab');
+                await expect(connected).toBeFocused();
+                await expect(connected).toHaveAttribute('aria-pressed', 'true');
+                await expect(connected).toHaveCSS('outline-style', 'solid');
+                await page.keyboard.press('Tab');
+                await page.keyboard.press('Space');
+                await expect(disconnected).toHaveAttribute('aria-pressed', 'true');
+                await connected.press('Enter');
+                await expect(connected).toHaveAttribute('aria-pressed', 'true');
+                await page.locator('#theme-toggle').click();
+            }
+        }
+        await page.emulateMedia({ forcedColors: 'active' });
+        await disconnected.focus();
+        await page.keyboard.press('Shift+Tab');
+        await expect(connected).toHaveCSS('outline-style', 'solid');
+    });
+});
+
+test('Outbound guide reveals keyboard actions and sizes embedded navigation', async t => {
+    await visit(t, '/docs/outbound-connectivity/', async page => {
+        const actions = page.locator('.image-actions:visible').first();
+        await actions.locator('.download-btn').focus();
+        await page.keyboard.press('Shift+Tab');
+        await expect(actions.locator('.expand-btn')).toBeFocused();
+        await expect(actions).toHaveCSS('opacity', '1');
+        await page.keyboard.press('Tab');
+        await expect(actions.locator('.download-btn')).toBeFocused();
+        await expect(actions).toHaveCSS('opacity', '1');
+        await page.keyboard.press('Tab');
+        await expect(actions).toHaveCSS('opacity', '0');
+        await page.setContent(`<iframe src="${server.url}/docs/outbound-connectivity/" style="width:100vw;height:100vh;border:0"></iframe>`);
+        const sidebar = page.frameLocator('iframe').locator('body.in-iframe .sidebar');
+        for (const width of [375, 768, 769, 1440]) {
+            await page.setViewportSize({ width, height: 1024 });
+            await expect(sidebar).toHaveCSS('position', width <= 768 ? 'relative' : 'fixed');
+            const height = await sidebar.evaluate(el => el.offsetHeight);
+            if (width <= 768) assert.ok(height < 1024, `Mobile sidebar: ${height}px`);
+            else assert.equal(height, 1024);
+        }
+    });
+});
+
+test('Sizer populated statistics and keyboard-accessible workload actions fit narrow screens', async t => {
+    await visit(t, '/sizer/?ui=workload-actions', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await expect(page.locator('#page-statistics .stat-value')).toHaveText(Array(7).fill('123,456'));
+        const header = page.locator('.workload-scenarios-header');
+        const actions = header.getByRole('button');
+        await expect(actions).toHaveCount(5);
+        for (const [width, height] of [[375, 667], [320, 568], [768, 1024], [1024, 768], [1200, 900], [1280, 900], [1440, 900]]) {
+            await page.setViewportSize({ width, height });
+            for (let theme = 0; theme < 2; theme++) {
+                const { scrollWidth, clientWidth } = await page.locator('html').evaluate(el =>
+                    ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+                assert.ok(scrollWidth <= clientWidth, `Sizer is ${scrollWidth}px wide at ${clientWidth}px`);
+                const stats = await page.locator('.stats-container').boundingBox();
+                assert.ok(stats.x >= 0 && stats.x + stats.width <= clientWidth, `Statistics clipped at ${width}px`);
+                const clipped = await page.locator('.odin-tab-container').evaluate(nav => {
+                    const bar = nav.getBoundingClientRect();
+                    return Array.from(nav.children).filter(control => {
+                        const box = control.getBoundingClientRect();
+                        return box.top < bar.top || box.bottom > bar.bottom || box.left < 0 || box.right > document.documentElement.clientWidth;
+                    }).map(control => control.id || control.textContent.trim());
+                });
+                assert.deepEqual(clipped, [], `Navigation outside the bar at ${width}px: ${clipped.join(', ')}`);
+                await expect(page.locator('#nav-optout-checkbox')).toHaveAccessibleName('Page views opt-out');
+                await expect(page.locator('#nav-optout')).toBeInViewport({ ratio: 1 });
+                const bounds = await header.boundingBox();
+                await header.getByRole('link').focus();
+                for (const button of await actions.all()) {
+                    const box = await button.boundingBox();
+                    assert.ok(box.x >= bounds.x - 1 && box.x + box.width <= bounds.x + bounds.width + 1);
+                    if (await button.isEnabled()) {
+                        await page.keyboard.press('Tab');
+                        await expect(button).toBeFocused();
+                    }
+                }
+                await page.locator('#theme-toggle').click();
+            }
+        }
+    }, async page => {
+        // Supply counters before the SDK loads so the layout never depends on live analytics.
+        await page.route('**/firebasejs/*/firebase-*-compat.js', route => route.fulfill({
+            contentType: 'application/javascript',
+            body: `
+                window.firebase = {
+                    apps: [{}],
+                    database: () => ({
+                        ref: () => ({
+                            set: async () => {},
+                            once: async () => ({ val: () => ({
+                                pageViews: 123456,
+                                formCompletions: {
+                                    designDocument: 123456, armDeployment: 123456, sizerCalculation: 123456,
+                                    switchConfigGenerated: 123456, qosAuditAnalyzed: 123456, s2dCalculation: 123456
+                                }
+                            }) })
+                        })
+                    })
+                };
+                firebase.database.ServerValue = { increment: value => value };
+            `
+        }));
+    });
+});
+
+test('Sizer dialog close controls have descriptive names and support keyboard activation', async t => {
+    await visit(t, '/sizer/?ui=dialog-names', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        const vm = page.locator('[data-workload-type="vm"]');
+        await vm.click();
+        await page.getByRole('button', { name: 'Close workload dialog' }).press('Enter');
+        await expect(page.locator('#add-workload-modal')).toBeHidden();
+        await expect(vm).toBeFocused();
+        await vm.click();
+        await page.locator('#modal-submit-btn').click();
+        await vm.click();
+        await page.locator('#modal-submit-btn').click();
+        const secondEdit = page.locator('#workloads-list').getByTitle('Edit', { exact: true }).nth(1);
+        const modal = page.locator('#add-workload-modal');
+        await secondEdit.click();
+        await expect(modal).toHaveCSS('opacity', '1');
+        await page.keyboard.press('Escape');
+        await expect(modal).toBeHidden();
+        await expect(secondEdit).toBeFocused();
+        await secondEdit.press('Enter');
+        await expect(modal).toHaveCSS('opacity', '1');
+        await page.locator('#workload-name').fill('Updated second VM');
+        const update = modal.getByRole('button', { name: 'Update Workload', exact: true });
+        await update.focus();
+        await expect(update).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(modal).toBeHidden();
+        await expect(page.locator('#workloads-list')).toContainText('Updated second VM');
+        await expect(secondEdit).toBeFocused();
+        for (const [choice, label] of [[/^Connected/, 'Close region picker dialog'], [/^Disconnected/, 'Close Autonomous Cloud Endpoint dialog']]) {
+            const trigger = page.getByRole('button', { name: /Configure in Designer/ });
+            for (const key of ['Space', 'Escape']) {
+                await trigger.click();
+                await page.locator('#connectivity-choice-overlay').getByRole('button', { name: choice }).click();
+                const close = page.getByRole('button', { name: label });
+                await close.focus();
+                await page.keyboard.press('Shift+Tab');
+                await page.keyboard.press('Tab');
+                await expect(close).toBeFocused();
+                await page.keyboard.press(key);
+                await expect(close).toBeHidden();
+                await expect(trigger).toBeFocused();
+            }
+        }
+    });
+});
 
 test('Sizer GA workloads retain scoped caveats through Add, Edit and Delete', { timeout: 120000 }, async t => {
     await visit(t, '/sizer/?ui=workload-availability', async page => {
@@ -150,10 +316,22 @@ test('Sizer GA workloads retain scoped caveats through Add, Edit and Delete', { 
         await page.getByRole('button', { name: /What's New/ }).click();
         const changelog = page.getByRole('dialog', { name: "What's New", exact: true });
         await expect(changelog).toContainText('Current workload availability');
+        const listStyles = await changelog.locator('ul').evaluateAll(lists => lists.slice(0, 3).map(list => {
+            const style = getComputedStyle(list);
+            return [style.paddingLeft, style.marginTop, style.fontSize, style.color];
+        }));
+        assert.deepEqual(listStyles[0], listStyles[2]);
+        assert.deepEqual(listStyles[1], listStyles[2]);
         const latestRelease = changelog.locator('h4').first().locator('..');
-        await expect(latestRelease).toContainText('Version 0.23.11');
-        await expect(latestRelease).toContainText('December 14, 2026');
-        await expect(latestRelease).toContainText('rack-aware FC SAN');
+        await expect(latestRelease).toContainText('Version 0.23.12');
+        await expect(latestRelease).toContainText('December 15, 2026');
+        await expect(latestRelease).toContainText('PowerPoint exports');
+        await expect(latestRelease).toContainText('keyboard focus');
+        await expect(latestRelease).toContainText('outbound guide');
+        const previousRelease = changelog.locator('h4').nth(1).locator('..');
+        await expect(previousRelease).toContainText('Version 0.23.11');
+        await expect(previousRelease).toContainText('December 14, 2026');
+        await expect(previousRelease).toContainText('rack-aware FC SAN');
         await expect(latestRelease).not.toContainText('Unreleased');
         await expect(changelog.getByRole('link', { name: '#326', exact: true }))
             .toHaveAttribute('href', 'https://github.com/Azure/odinforazurelocal/issues/326');

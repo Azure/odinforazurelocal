@@ -730,7 +730,7 @@ function checkReportPresentationContracts() {
         { label: 'Disconnected report scenario label', source: reportJs, value: 'Disconnected control plane' },
         { label: 'Generic Advisory heading parser', source: reportJs, value: 'function parseSizerAdvisory(note)' },
         { label: 'PowerPoint workflow subtitle', source: pptxJs, value: 'function getWorkflowSubtitle(state)' },
-        { label: 'PowerPoint sizing note pagination', source: pptxJs, value: 'paginateBullets: true' },
+        { label: 'PowerPoint Sizer pagination', source: pptxJs, value: 'paginateSizerBullets(extracted)' },
         { label: 'Customer-facing GPU rack legend', source: rackSvgJs, value: "label: 'GPU Enabled'" },
         { label: 'Portable ToR tool report link', source: reportJs, value: 'https://azure.github.io/odinforazurelocal/switch-config/' },
         { label: 'Visible ToR tool report planning aid', source: reportJs, value: 'class="report-planning-aid"' },
@@ -786,6 +786,11 @@ function checkDesignerResponsiveContracts() {
 function checkSizerResponsiveContracts() {
     const sizerCss = fs.readFileSync(path.resolve(process.cwd(), 'sizer', 'sizer.css'), 'utf8').replace(/\r\n/g, '\n');
     const phoneLayout = `@media (max-width: 480px) {
+    .stats-container {
+        grid-template-columns: minmax(0, 1fr);
+        max-width: 100%;
+    }
+
     .workload-card {
         display: grid;
         grid-template-columns: 40px minmax(0, 1fr);
@@ -822,7 +827,7 @@ function checkSizerResponsiveContracts() {
     }
 }`;
     if (sizerCss.includes(phoneLayout)) {
-        console.log('✅ Sizer responsive contracts OK: 8 phone layout rules scoped to 480px');
+        console.log('✅ Sizer responsive contracts OK: 9 phone layout rules scoped to 480px');
         return true;
     }
 

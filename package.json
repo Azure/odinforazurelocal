@@ -14,7 +14,7 @@
     "test:ui": "node --test scripts/ui-regressions.test.js"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": "^22.16.0 || >=24"
   },
   "// security-update": "Current floors supersede older versions mentioned below: ip-address >=10.3.1, fast-uri >=4.2.3 (includes the URI parsing and normalization security fixes), postcss >=8.5.25, js-yaml >=4.3.2, brace-expansion 1.1.21/5.0.12, and nanoid >=3.3.17 <4.0.0. Patched nanoid is now available; the temporary nanoid audit exception has been removed.",
   "// extract-zip-security": "Puppeteer >=25.17.0 preserves removal of the vulnerable extract-zip dependency path (GHSA-jmr9-qjv8-65gv / CVE-2026-56876) and uses a Chromium BiDi dependency supporting patched Zod 4.x. Do not downgrade Puppeteer below 25.17.0.",

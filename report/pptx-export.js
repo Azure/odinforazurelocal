@@ -580,12 +580,11 @@
                 + '<a:lnSpc><a:spcPct val="110000"/></a:lnSpc>'
                 + '<a:spcBef><a:spcPts val="120"/></a:spcBef>'
                 + '<a:spcAft><a:spcPts val="0"/></a:spcAft>'
-                + '<a:buFont typeface="Arial"/>'
-                + '<a:buChar char="\u2022"/>'
+                + (item.continued ? '<a:buNone/>' : '<a:buFont typeface="Arial"/><a:buChar char="\u2022"/>')
                 + '</a:pPr>';
-            const body = (Array.isArray(runs) && runs.length)
-                ? runs.map(function(r) { return runXml(r.text, r); }).join('')
-                : runXml(text);
+            const body = (runs && runs.length ? runs : [{ text }]).map(run =>
+                run.text.split(/\r\n?|\n/).map(line => runXml(line, run))
+                    .join('<a:br><a:rPr sz="' + size + '"/></a:br>')).join('');
             return '<a:p>' + pPr + body + '</a:p>';
         }
         const paras = (bullets || []).map(bulletParagraph).join('');
@@ -857,6 +856,99 @@
         return null;
     }
 
+    // Use the text card's inner dimensions (inches), allowing for Office font substitution.
+    const TEXT_WIDTH = 12.05;
+    const TEXT_HEIGHT = 5.2;
+
+    function paginateSizerBullets(content) {
+        const ctx = document.createElement('canvas').getContext('2d');
+        const pt = (content.bulletSz || 1200) / 100;
+        const lineHeight = pt * 1.35 * 1.1;
+        const maxHeight = (TEXT_HEIGHT - 0.1) * 72;
+        const paragraphHeight = lines => lines * lineHeight + 1.2;
+        const pages = [];
+        let page = [];
+        let used = 0;
+
+        function layout(bullet) {
+            const width = (TEXT_WIDTH - 0.2 - 0.25 - 0.18 * bullet.lvl) * 96 * 0.9;
+            const starts = [0];
+            let offset = 0;
+            let x = 0;
+            function place(token, advance) {
+                if (x && x + advance > width) {
+                    starts.push(offset);
+                    x = 0;
+                }
+                x += advance;
+                offset += token.length;
+            }
+            for (const run of bullet.runs || [bullet]) {
+                ctx.font = (run.bold ? 'bold ' : '') + pt + 'pt "Segoe UI", Arial, sans-serif';
+                for (const token of run.text.match(/\r\n?|\n|[^\S\r\n]+|\S+/gu) || []) {
+                    if (/^[\r\n]/.test(token)) {
+                        offset += token.length;
+                        starts.push(offset);
+                        x = 0;
+                    } else {
+                        const advance = ctx.measureText(token).width;
+                        if (advance <= width) place(token, advance);
+                        else {
+                            for (const char of token) place(char, ctx.measureText(char).width);
+                        }
+                    }
+                }
+            }
+            return { bullet, starts, height: paragraphHeight(starts.length) };
+        }
+
+        function nextPage(label) {
+            if (page.length) pages.push(page);
+            page = label ? [label.bullet] : [];
+            used = label ? label.height : 0;
+        }
+
+        for (const group of content.sizerGroups) {
+            const items = group.map(layout);
+            const height = items.reduce((sum, item) => sum + item.height, 0);
+            if (used + height > maxHeight) nextPage();
+            const label = height > maxHeight && group[0].continuationLabel
+                ? layout({ text: group[0].continuationLabel, lvl: 1 }) : null;
+            const continuationHeight = maxHeight - (label ? label.height : 0);
+            for (const [index, item] of items.entries()) {
+                const { bullet, starts } = item;
+                // Keep the final detail and subtotal together for oversized workloads.
+                const pair = index === items.length - 2 ? item.height + items[index + 1].height : 0;
+                if (index && (used + item.height > maxHeight || (pair <= continuationHeight && used + pair > maxHeight))) {
+                    nextPage(label);
+                }
+                if (used + item.height <= maxHeight) {
+                    page.push(bullet);
+                    used += item.height;
+                    continue;
+                }
+                // Reserve a line for a hard break at a page boundary. Slice styled
+                // runs by their original offsets so continuation text stays lossless.
+                const capacity = Math.floor((continuationHeight - 1.2) / lineHeight) - 1;
+                for (let i = 0; i < starts.length; i += capacity) {
+                    if (i) nextPage(label);
+                    const start = starts[i];
+                    const end = starts[i + capacity] ?? bullet.text.length;
+                    let offset = 0;
+                    const runs = (bullet.runs || [bullet]).map(run => {
+                        const text = run.text.slice(Math.max(0, start - offset), Math.max(0, end - offset));
+                        offset += run.text.length;
+                        return { ...run, text };
+                    }).filter(run => run.text);
+                    page.push({ ...bullet, text: bullet.text.slice(start, end), runs, continued: i > 0 });
+                    used += paragraphHeight(Math.min(capacity, starts.length - i) + 1);
+                }
+            }
+        }
+        nextPage();
+        return pages;
+    }
+
     // Text-only section slide. No diagram → bullets span the full content
     // area below the title chrome inside a single dark card.
     // Slide canvas: 12192000 x 6858000 EMU (16:9, 13.33" × 7.5").
@@ -873,7 +965,7 @@
             makeCard(2, 'BulletsCard',
                 emu(0.4), emu(1.55), emu(12.55), emu(5.5)),
             makeBulletsTxBox(3, 'BulletsBody',
-                emu(0.65), emu(1.7), emu(12.05), emu(5.2),
+                emu(0.65), emu(1.7), emu(TEXT_WIDTH), emu(TEXT_HEIGHT),
                 bullets, sz)
         ]);
         if (Array.isArray(content.extraSps)) shapes = shapes.concat(content.extraSps);
@@ -1029,6 +1121,11 @@
         if (typeof plan.customExtract === 'function') {
             const extracted = plan.customExtract(blocks, isDisagg);
             if (!extracted) return Promise.resolve(null);
+            if (extracted.sizerGroups) {
+                return Promise.resolve(paginateSizerBullets(extracted).map((bullets, index) =>
+                    buildTextSectionSlide({ title: plan.title + (index ? ' (continued)' : '') },
+                        { ...extracted, bullets })));
+            }
             if (extracted.paginateBullets) {
                 const pages = [];
                 const allBullets = extracted.bullets || [];
@@ -1693,7 +1790,7 @@
             return n >= 1024 ? (n / 1024).toFixed(1) + ' TB' : n + ' GB';
         }
 
-        const bullets = [];
+        const sizerGroups = [];
 
         // Cluster-wide totals (matches the "Hardware Configuration (from Sizer)"
         // workloadSummary block already shown on the Node Configuration slide).
@@ -1704,11 +1801,13 @@
                 + ' \u00b7 ' + (ws.totalMemoryGB || 0) + ' GB memory'
                 + ' \u00b7 ' + (ws.totalStorageTB != null ? ws.totalStorageTB + ' TB' : fmtStorage((ws.totalStorageGB || 0)))
                 + ' storage';
-            bullets.push({ text: 'Total: ' + totalLine, lvl: 1 });
+            sizerGroups.push([{ text: 'Total: ' + totalLine, lvl: 1 }]);
         }
 
-        // One headline + one subtotal bullet per workload.
+        // Each workload travels with its GPU details and subtotal.
         for (let i = 0; i < s.sizerWorkloads.length; i++) {
+            const bullets = [];
+            sizerGroups.push(bullets);
             const wl = s.sizerWorkloads[i];
             const name = wl.name || typeLabels[wl.type] || wl.type;
             const typeLabel = typeLabels[wl.type] || wl.type;
@@ -1755,7 +1854,14 @@
             } else {
                 headline = '\u2014';
             }
-            bullets.push({ text: name + ' (' + typeLabel + ') \u2014 ' + headline, lvl: 1 });
+            const compactName = Array.from(String(name).replace(/\s+/g, ' ').trim());
+            const identifier = compactName.length > 60
+                ? compactName.slice(0, 60).join('') + '\u2026 #' + (i + 1)
+                : compactName.join('') || 'Workload #' + (i + 1);
+            bullets.push({
+                text: name + ' (' + typeLabel + ') \u2014 ' + headline, lvl: 1,
+                continuationLabel: identifier + ' (continued)'
+            });
             if (wl.gpuWorkerSummary) {
                 String(wl.gpuWorkerSummary).split('; ').forEach(pool => bullets.push({ text: pool, lvl: 2 }));
             }
@@ -1773,7 +1879,7 @@
         }
 
         return {
-            bullets: bullets,
+            sizerGroups,
             sources: ['Workloads (from Sizer)']
         };
     }
@@ -1795,7 +1901,7 @@
                     text: note,
                     lvl: 1,
                     runs: [
-                        { text: 'Advisory', color: 'B45309', bold: true },
+                        { text: 'Advisory', color: 'F59E0B', bold: true },
                         { text: advisory[2], bold: true },
                         { text: advisory[3] }
                     ]
@@ -1804,9 +1910,8 @@
         if (bullets.length === 0) return null;
 
         return {
-            bullets: bullets,
+            sizerGroups: bullets.map(bullet => [bullet]),
             bulletSz: 900,
-            paginateBullets: true,
             sources: ['Sizing Notes & Recommendations (from Sizer)']
         };
     }

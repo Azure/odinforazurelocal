@@ -756,8 +756,15 @@ p {
     z-index: 10;
 }
 
-.diagram-container:hover .image-actions {
+.diagram-container:hover .image-actions,
+.diagram-container:focus-within .image-actions {
     opacity: 1;
+}
+
+@media (hover: none) {
+    .image-actions {
+        opacity: 1;
+    }
 }
 
 .image-action-btn {
@@ -2247,7 +2254,9 @@ a:hover {
 body.in-iframe {
     padding-top: 0;
 }
-body.in-iframe .sidebar {
-    top: 0;
-    height: 100vh;
+@media (width > 768px) {
+    body.in-iframe .sidebar {
+        top: 0;
+        height: 100vh;
+    }
 }

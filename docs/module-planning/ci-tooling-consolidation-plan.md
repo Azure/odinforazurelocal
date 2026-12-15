@@ -27,10 +27,11 @@
 - `CONTRIBUTING.md` and `.github/copilot-instructions.md`
 - This plan
 
-## Open questions
+## Follow-up (15 December 2026)
 
-- Remove the picomatch exception when a patched dependency path is available;
-  otherwise it expires and blocks CI on 2026-12-18.
+- GitHub [withdrew the advisory](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
+  on 18 November as not a security issue. This supersedes the original
+  exception and its expiry; all high and critical findings must block.
 
 ## Implementation order
 

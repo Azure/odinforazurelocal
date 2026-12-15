@@ -4011,6 +4011,7 @@ const RESILIENCY_CONFIG = {
 
 // Current modal state
 let currentModalType = null;
+let workloadModalTrigger = null;
 
 // Handle node count change
 function onNodeCountChange() {
@@ -4500,6 +4501,7 @@ function updateNodeTip() {
 
 // Show add workload modal
 function showAddWorkloadModal(type) {
+    workloadModalTrigger = document.activeElement;
     currentModalType = type;
     const modal = document.getElementById('add-workload-modal');
     const overlay = document.getElementById('modal-overlay');
@@ -4545,7 +4547,7 @@ function showAddWorkloadModal(type) {
     // Focus first input for keyboard accessibility
     requestAnimationFrame(() => {
         const firstInput = modal.querySelector('input, select, textarea');
-        if (firstInput) firstInput.focus();
+        if (firstInput && modal.classList.contains('active')) firstInput.focus();
     });
 }
 
@@ -4557,6 +4559,8 @@ function closeModal() {
     overlay.classList.remove('active');
     currentModalType = null;
     editingWorkloadId = null;
+    workloadModalTrigger?.focus();
+    workloadModalTrigger = null;
     // Reset button text
     const submitBtn = document.getElementById('modal-submit-btn');
     if (submitBtn) submitBtn.textContent = 'Add Workload';
@@ -5637,7 +5641,6 @@ function addWorkload() {
         // Replace existing workload
         const idx = workloads.findIndex(w => w.id === editingWorkloadId);
         if (idx !== -1) workloads[idx] = workload;
-        editingWorkloadId = null;
     } else {
         workloads.push(workload);
         // Track new workload addition for analytics
@@ -5646,9 +5649,12 @@ function addWorkload() {
         }
     }
     const growthAdjustmentMessage = removeDefaultGrowthIfGpuCapacityExceeded(workloads);
-    closeModal();
     renderWorkloads();
     calculateRequirements();
+    if (editingWorkloadId !== null) {
+        workloadModalTrigger = document.getElementById(`edit-workload-${editingWorkloadId}`);
+    }
+    closeModal();
     if (growthAdjustmentMessage) showSizerToast(growthAdjustmentMessage, 'info');
 }
 
@@ -5658,6 +5664,7 @@ function editWorkload(id) {
     if (!w) return;
     if (w.isAldoFixed) return; // Cannot edit ALDO fixed workload
 
+    workloadModalTrigger = document.activeElement;
     editingWorkloadId = id;
     currentModalType = w.type;
 
@@ -5815,6 +5822,7 @@ function editWorkload(id) {
     if (submitBtn) submitBtn.textContent = 'Update Workload';
     modal.classList.add('active');
     overlay.classList.add('active');
+    modal.querySelector('.modal-close').focus();
 }
 
 // Delete workload
@@ -5899,7 +5907,7 @@ function renderWorkloads() {
                     ${includedInfrastructure ? `<div class="workload-card-details"><strong>${escapeHtmlSizer(includedInfrastructure)}</strong></div>` : ''}
                 </div>
                 <div class="workload-card-actions"${w.isAldoFixed ? ' style="display:none"' : ''}>
-                    <button class="edit" onclick="editWorkload(${actionId})" title="Edit">
+                    <button class="edit" id="edit-workload-${actionId}" onclick="editWorkload(${actionId})" title="Edit">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <circle cx="12" cy="12" r="3"/>
                             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -8913,6 +8921,7 @@ function selectConnectivity(mode) { // eslint-disable-line no-unused-vars
             updateRegionOptions();
             modal.classList.add('active');
             regionOverlay.classList.add('active');
+            modal.querySelector('.modal-close').focus();
         }
     }
 }
@@ -8926,6 +8935,7 @@ function closeAldoFqdnModal() {
     const overlay = document.getElementById('aldo-fqdn-modal-overlay');
     if (modal) modal.classList.remove('active');
     if (overlay) overlay.classList.remove('active');
+    document.querySelector('.btn-designer')?.focus();
 }
 
 function clearAldoFqdnValidation() {
@@ -9001,6 +9011,7 @@ function confirmAldoFqdnAndConfigure() {
         updateRegionOptions();
         modal.classList.add('active');
         overlay.classList.add('active');
+        modal.querySelector('.modal-close').focus();
     }
 }
 
@@ -9010,6 +9021,7 @@ function closeRegionModal() {
     const overlay = document.getElementById('region-modal-overlay');
     if (modal) modal.classList.remove('active');
     if (overlay) overlay.classList.remove('active');
+    document.querySelector('.btn-designer')?.focus();
 }
 
 // User selected a region — build payload and navigate to Designer
@@ -12293,10 +12305,9 @@ function handleSizerKeydown(e) {
         return;
     }
     if (e.key === 'Escape') {
-        // Workload modal takes precedence
-        const modal = document.getElementById('add-workload-modal');
-        if (modal && modal.classList.contains('active')) {
-            closeModal();
+        const modal = document.querySelector('.modal.active');
+        if (modal) {
+            modal.querySelector('.modal-close').click();
             return;
         }
         const staticOverlayClosers = [
@@ -12317,9 +12328,10 @@ function handleSizerKeydown(e) {
 
     // Focus trap inside active modal (Tab / Shift+Tab)
     if (e.key === 'Tab') {
-        const modal = document.getElementById('add-workload-modal');
-        if (!modal || !modal.classList.contains('active')) return;
-        const focusable = modal.querySelectorAll('input, select, textarea, button, [tabindex]:not([tabindex="-1"])');
+        const modal = document.querySelector('.modal.active');
+        if (!modal) return;
+        const focusable = Array.from(modal.querySelectorAll('input, select, textarea, button, a[href], [tabindex]'))
+            .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
         if (focusable.length === 0) return;
         const first = focusable[0];
         const last = focusable[focusable.length - 1];

@@ -955,7 +955,8 @@ header .header-description {
 }
 
 .option-card:focus-visible {
-    outline: none;
+    outline: 2px solid var(--text-primary);
+    outline-offset: 3px;
     border-color: var(--accent-blue);
     box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.5);
 }

@@ -64,6 +64,22 @@ const SEED_PAYLOAD = {
     }
 };
 
+const { sizingNotes } = SEED_PAYLOAD.state.sizerHardware;
+for (let i = 0; i < sizingNotes.length; i++) {
+    const filler = i === 2 ? 'W' : i === 3 ? '\n\nAdditional detail' : ' Wide text <A&B> \u03a9 with explicit wrapping.\n';
+    sizingNotes[i] = sizingNotes[i].padEnd(1999, filler) + '.';
+}
+sizingNotes[12] = sizingNotes[11];
+const workloads = SEED_PAYLOAD.state.sizerWorkloads;
+for (let i = 1; i <= 6; i++) {
+    workloads.push({ ...workloads[2], name: `GPU group ${i} ` + 'long workload name '.repeat(8).trim(), totalVcpus: 100 + i });
+}
+const oversized = {
+    ...workloads[2], name: 'Demo multi-slide GPU', totalVcpus: 107,
+    gpuWorkerSummary: Array.from({ length: 48 }, (_, i) => `Demo GPU pool ${i + 1}`).join('; ')
+};
+workloads.push(oversized);
+
 async function checkSanReports(page, reportPath) {
    const fc = {
        scenario: 'connected', architecture: 'disaggregated', nodes: '4',
@@ -211,12 +227,47 @@ async function checkSanReports(page, reportPath) {
                                 const relationshipNames = Object.keys(zip.files)
                                     .filter(name => /^ppt\/slides\/_rels\/slide\d+\.xml\.rels$/.test(name));
                                 const relationships = await Promise.all(relationshipNames.map(name => zip.file(name).async('string')));
-                                const slideNames = Object.keys(zip.files)
-                                    .filter(name => /^ppt\/slides\/slide\d+\.xml$/.test(name));
-                                const slideXml = await Promise.all(slideNames.map(name => zip.file(name).async('string')));
-                                const slideText = slideXml.map(text => {
+                                function parseXml(text) {
                                     const xml = new DOMParser().parseFromString(text, 'application/xml');
-                                    return xml.documentElement.textContent || '';
+                                    if (xml.querySelector('parsererror')) throw new Error('Malformed PowerPoint XML');
+                                    return xml;
+                                }
+                                const elements = (node, name) => Array.from(node.getElementsByTagNameNS('*', name));
+                                const presentation = parseXml(await zip.file('ppt/presentation.xml').async('string'));
+                                const rels = parseXml(await zip.file('ppt/_rels/presentation.xml.rels').async('string'));
+                                const targets = new Map(elements(rels, 'Relationship').map(rel => [rel.getAttribute('Id'), rel.getAttribute('Target')]));
+                                const slideNames = elements(presentation, 'sldId').map(id => {
+                                    const target = targets.get(id.getAttribute('r:id'));
+                                    if (!target || !zip.file('ppt/' + target)) throw new Error('Missing slide relationship');
+                                    return 'ppt/' + target;
+                                });
+                                const slideXml = await Promise.all(slideNames.map(name => zip.file(name).async('string')));
+                                const notes = [];
+                                const groups = [];
+                                let advisoryStyleCount = 0;
+                                const slideText = slideXml.map(text => {
+                                    const xml = parseXml(text);
+                                    const full = xml.documentElement.textContent || '';
+                                    const isNotes = full.startsWith('Sizing Notes & Recommendations');
+                                    if (!isNotes && !full.startsWith('Workloads')) return full;
+                                    const body = elements(xml, 'sp').find(shape => elements(shape, 'cNvPr')[0].getAttribute('name') === 'BulletsBody');
+                                    const paragraphs = elements(body, 'p');
+                                    if (!paragraphs.length) throw new Error('Empty Sizer slide');
+                                    const lines = [];
+                                    for (const p of paragraphs) {
+                                        const value = Array.from(p.children).map(child =>
+                                            child.localName === 'br' ? '\n' : child.textContent).join('');
+                                        if (isNotes) {
+                                            if (elements(p, 'buNone').length) notes[notes.length - 1] += value;
+                                            else notes.push(value);
+                                            for (const run of elements(p, 'r')) {
+                                                if (run.textContent === 'Advisory' && elements(run, 'rPr')[0].getAttribute('b') === '1'
+                                                    && elements(run, 'srgbClr')[0].getAttribute('val') === 'F59E0B') advisoryStyleCount++;
+                                            }
+                                        } else lines.push(value);
+                                    }
+                                    if (!isNotes) groups.push(lines);
+                                    return full;
                                 });
                                 const torToolUrl = 'https://azure.github.io/odinforazurelocal/switch-config/';
                                 const hyperlinkType = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink';
@@ -233,9 +284,7 @@ async function checkSanReports(page, reportPath) {
                                     headHex: head,
                                     filename: el.download,
                                     hasTorToolLink,
-                                    sizingNotesSlides: slideText.filter(text => text.includes('Sizing Notes & Recommendations')).length,
-                                    hasFinalSizingNote: slideText.some(text => text.includes('Sizing recommendation 50')),
-                                    advisoryStyleCount: slideXml.reduce((count, text) => count + ((text.match(/val="B45309"/g) || []).length), 0),
+                                    notes, groups, advisoryStyleCount,
                                     hasWorkflowSubtitle: slideText.some(text => text.includes('Sizer and Designer workflows')),
                                     hasReportScope: slideText.some(text => text.includes(window.__odinGetReportScopeNote().text)),
                                     hasGpuWorkerSizes: window.__odinGetReportState().sizerWorkloads
@@ -300,10 +349,36 @@ async function checkSanReports(page, reportPath) {
         if (!result.hasTorToolLink) {
             throw new Error('Portable ToR Switch tool hyperlink is missing from slide relationships');
         }
-        if (result.sizingNotesSlides !== 3 || !result.hasFinalSizingNote) {
-            throw new Error(`Sizing notes were not preserved across 3 slides (slides=${result.sizingNotesSlides}, final=${result.hasFinalSizingNote})`);
+        assert.equal(result.notes.length, sizingNotes.length);
+        sizingNotes.forEach((note, i) => assert.equal(result.notes[i], note, `Sizing note ${i + 1} changed`));
+        assert.ok(result.groups.length > 1, 'Workloads need continuation slides');
+        const firstOversized = result.groups.findIndex(page => page[0].startsWith(oversized.name + ' ('));
+        assert.ok(firstOversized >= 0);
+        const continued = result.groups.slice(firstOversized + 1);
+        assert.ok(continued.length >= 2);
+        for (const page of continued) {
+            assert.equal(page[0], oversized.name + ' (continued)');
+            assert.ok(page.length > 1, 'Continuation label needs workload details');
         }
-        if (result.advisoryStyleCount < 2) {
+        const rows = result.groups.flatMap((page, i) => i > firstOversized ? page.slice(1) : page);
+        for (const workload of workloads) {
+            const headline = rows.shift();
+            assert.ok(headline.startsWith(workload.name + ' ('), `Missing workload ${workload.name}`);
+            const group = result.groups.find(page => page.includes(headline));
+            if (workload.gpuWorkerSummary) {
+                for (const pool of workload.gpuWorkerSummary.split('; ')) assert.equal(rows.shift(), pool);
+                assert.equal(rows.shift(), 'GPU Type: l40s (DDA)');
+            }
+            const subtotal = rows.shift();
+            assert.ok(subtotal.startsWith(`Subtotal: ${workload.totalVcpus} vCPUs`));
+            if (workload === oversized) {
+                assert.deepEqual(continued.at(-1).slice(-2), ['GPU Type: l40s (DDA)', subtotal]);
+            } else {
+                assert.ok(group.includes(subtotal), 'Workload split despite fitting on one slide');
+            }
+        }
+        assert.equal(rows.length, 0);
+        if (result.advisoryStyleCount !== 2) {
             throw new Error('Both minimum-fit and Single Node Advisory headings must retain amber styling');
         }
         if (!result.hasWorkflowSubtitle || !result.hasReportScope) {

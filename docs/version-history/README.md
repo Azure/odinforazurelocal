@@ -6,6 +6,12 @@ Return to the [ODIN README](../../README.md).
 
 ### Version 0.23.x Series (August-December 2026)
 
+#### 0.23.11 - December 14, 2026
+
+- **SAN planning** — Select Disk witness and reserve a dedicated 1 GB LUN, size a [rack-aware FC SAN (preview)](https://learn.microsoft.com/azure/azure-local/deploy/deploy-rack-aware-cluster-storage-area-network) across two equal zones, or plan each iSCSI machine's source addresses and authentication type without storing credentials.
+- **Deployment guidance** — Use the Azure portal for Disk witness and per-node iSCSI plans. ODIN disables ARM output for settings its SAN template cannot represent.
+- **Azure Local 2610** — Adds US Gov Arizona (preview), updates reserved-range and outbound guidance, and corrects Cloud/No Witness ARM parameters.
+
 #### 0.23.10 - December 3, 2026
 
 - **Reference Architectures** — The navbar switches the page between light and dark without changing the diagram theme. Documentation navbar logos load directly in the saved theme.
