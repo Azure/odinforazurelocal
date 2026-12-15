@@ -1,6 +1,6 @@
 # AI findings and Dependabot remediation
 
-**14 December 2026 | Implemented locally after 0.23.11; delivery pending**
+**15 December 2026 | Preparing 0.23.12 in #341; delivery pending**
 
 ## Implementation status
 
@@ -35,9 +35,10 @@ SAN and topology slides were visually inspected. The FC deck was generated
 through real Designer controls on an isolated local server because the demo
 port served a different build; the headed demo was not run.
 
-User-visible changes are recorded under `[Unreleased]`. The README and in-app
-What's New summaries describe the published 0.23.11 release, so they remain
-unchanged until the next release is prepared.
+Use the approved 0.23.12 application version for the accessibility and
+PowerPoint fixes. Archive the 0.23.11 README summary, update the shared
+version, changelog and both summaries, then check the rendered dialog and
+release history. No export format or Sizer payload version changes.
 
 ## Pre-implementation baseline
 
@@ -247,7 +248,7 @@ in the generated deck. Package and text checks cannot prove visual fit.
 
 ## 5. Validate and deliver
 
-1. For implemented user-visible fixes, create or update `[Unreleased]` above
+1. Record the user-visible fixes under `0.23.12` above
    the published 0.23.11 entry in `CHANGELOG.md`. Review `README.md` and
    `js/changelog.js` for user-visible fixes; document any unchanged summary.
    Check rendered What's New and keep historical entries intact.

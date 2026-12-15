@@ -8,12 +8,16 @@ for the current release decision.
 
 ---
 
-## [Unreleased]
+## [0.23.12] - 2026-12-15
 
 ### Fixed
 
 - **PowerPoint exports** - Sizing notes and workloads now flow onto continuation slides according to the available text space. Long recommendations, GPU pool details and subtotals are retained, and advisory labels have higher contrast.
 - **Keyboard and mobile access** - Selected Designer cards retain a visible focus outline. Outbound guide diagram controls appear on keyboard focus and touch devices, and the embedded mobile sidebar no longer reserves a full viewport. Sizer dialog close buttons have descriptive names and return focus on dismissal.
+
+### Development tooling
+
+- Update HTML Validate's nested minimatch to 11.0.10 and refresh GitHub Actions pins. CI installs locked dependencies and blocks all high and critical audit findings after removal of the withdrawn picomatch advisory exception.
 
 ## [0.23.11] - 2026-12-14
 

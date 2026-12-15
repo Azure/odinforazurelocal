@@ -57,7 +57,7 @@ Pages does not provide repository-level custom response headers.
 
 ### Application release numbering
 
-The SAN planning release uses `0.23.11`. This is a
+The accessibility and PowerPoint fixes use `0.23.12`. This is a
 one-release decision, not a commitment to legacy numbering or CalVer for the
 next release. Agree the next version with maintainers before stamping it.
 Preserve all published version strings.

@@ -69,6 +69,15 @@ function showChangelog() { // eslint-disable-line no-unused-vars
 
             <div style="color: var(--text-primary); line-height: 1.8;">
                 <div style="margin-bottom: 24px; padding: 16px; background: var(--subtle-bg); border-left: 4px solid var(--accent-blue); border-radius: 4px;">
+                    <h4 style="margin: 0 0 8px 0; color: var(--accent-blue);">Version 0.23.12</h4>
+                    <div style="font-size: 13px; color: var(--text-secondary);">December 15, 2026</div>
+                    <ul>
+                        <li>PowerPoint exports continue long sizing notes and workload lists across slides, retain GPU details and subtotals, and show higher-contrast advisory labels.</li>
+                        <li>Selected Designer cards show keyboard focus. Sizer dialogs have named close buttons and return focus when dismissed.</li>
+                        <li>Use outbound guide diagram controls by keyboard or touch. The embedded guide fits smaller screens better.</li>
+                    </ul>
+                </div>
+                <div style="margin-bottom: 24px; padding: 16px; background: var(--subtle-bg); border-left: 4px solid var(--accent-blue); border-radius: 4px;">
                     <h4 style="margin: 0 0 8px 0; color: var(--accent-blue);">Version 0.23.11</h4>
                     <div style="font-size: 13px; color: var(--text-secondary);">December 14, 2026</div>
                     <ul>

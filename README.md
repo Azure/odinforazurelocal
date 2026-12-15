@@ -4,7 +4,7 @@
 
 <h1 align="center">ODIN for Azure Local</h1>
 
-## Version 0.23.11 - Available here: https://aka.ms/ODIN
+## Version 0.23.12 - Available here: https://aka.ms/ODIN
 
 A browser-based planning toolkit for Azure Local (formerly Azure Stack HCI). ODIN combines architecture design, workload-based hardware sizing, storage planning, network and switch configuration, reference architectures, and deployment/report outputs. Configuration data is processed locally in the browser.
 
@@ -49,11 +49,10 @@ A browser-based planning toolkit for Azure Local (formerly Azure Stack HCI). ODI
 
 ## What's New
 
-### Version 0.23.11 - December 14, 2026
+### Version 0.23.12 - December 15, 2026
 
-- **SAN planning** — Select Disk witness and reserve a dedicated 1 GB LUN, size a [rack-aware FC SAN (preview)](https://learn.microsoft.com/azure/azure-local/deploy/deploy-rack-aware-cluster-storage-area-network) across two equal zones, or plan each iSCSI machine's source addresses and authentication type without storing credentials.
-- **Deployment guidance** — Use the Azure portal for Disk witness and per-node iSCSI plans. ODIN disables ARM output for settings its SAN template cannot represent.
-- **Azure Local 2610** — Adds US Gov Arizona (preview), updates reserved-range and outbound guidance, and corrects Cloud/No Witness ARM parameters.
+- **PowerPoint exports** — Long sizing notes and workload lists continue across slides without losing GPU details or subtotals. Advisory labels are easier to read.
+- **Keyboard and mobile access** — See keyboard focus on selected Designer cards, return to the previous control after closing Sizer dialogs, and use diagram controls by keyboard or touch in the outbound guide. The embedded guide also fits smaller screens better.
 
 See [version history](docs/version-history/README.md) for previous release summaries and [CHANGELOG.md](CHANGELOG.md) for the full change record.
 
