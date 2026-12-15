@@ -8,6 +8,13 @@ for the current release decision.
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- **PowerPoint exports** - Sizing notes and workloads now flow onto continuation slides according to the available text space. Long recommendations, GPU pool details and subtotals are retained, and advisory labels have higher contrast.
+- **Keyboard and mobile access** - Selected Designer cards retain a visible focus outline. Outbound guide diagram controls appear on keyboard focus and touch devices, and the embedded mobile sidebar no longer reserves a full viewport. Sizer dialog close buttons have descriptive names and return focus on dismissal.
+
 ## [0.23.11] - 2026-12-14
 
 ### Added

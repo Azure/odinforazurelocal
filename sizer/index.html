@@ -3,7 +3,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="X-Content-Type-Options" content="nosniff">
     <meta name="referrer" content="no-referrer">
     <link rel="icon" type="image/png" href="../images/odin-logo.png">
     <meta name="description" content="ODIN Sizer - Azure Local Instance Sizing Tool">
@@ -1098,7 +1097,7 @@
     <div class="modal" id="add-workload-modal">
         <div class="modal-header">
             <h3 id="modal-title">Add Workload</h3>
-            <button class="modal-close" onclick="closeModal()">&times;</button>
+            <button class="modal-close" aria-label="Close workload dialog" onclick="closeModal()">&times;</button>
         </div>
         <div class="modal-body" id="modal-body">
             <!-- Content populated by JavaScript -->
@@ -1114,7 +1113,7 @@
     <div class="modal region-picker-modal" id="region-picker-modal">
         <div class="modal-header">
             <h3>Select Azure Region</h3>
-            <button class="modal-close" onclick="closeRegionModal()">&times;</button>
+            <button class="modal-close" aria-label="Close region picker dialog" onclick="closeRegionModal()">&times;</button>
         </div>
         <div class="modal-body">
             <p class="region-picker-desc">Choose the Azure region for your Azure Local deployment. This will be set in the Designer wizard.</p>
@@ -1151,7 +1150,7 @@
     <div class="modal region-picker-modal" id="aldo-fqdn-modal">
         <div class="modal-header">
             <h3>Autonomous Cloud Endpoint</h3>
-            <button class="modal-close" onclick="closeAldoFqdnModal()">&times;</button>
+            <button class="modal-close" aria-label="Close Autonomous Cloud Endpoint dialog" onclick="closeAldoFqdnModal()">&times;</button>
         </div>
         <div class="modal-body">
             <p class="region-picker-desc">Enter the Autonomous Cloud FQDN for the ALDO management cluster. This endpoint is used by disconnected operations for the local Azure control plane.</p>

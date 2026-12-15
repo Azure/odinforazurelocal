@@ -94,6 +94,88 @@ async function downloadText(page, button) {
     return fs.readFile(await download.path(), 'utf8');
 }
 
+test('Selected Designer cards retain keyboard focus styling', async t => {
+    await visit(t, '/index.html?ui=card-focus', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        const connected = page.locator('#step-1 [data-value="connected"]');
+        const disconnected = page.locator('#step-1 [data-value="disconnected"]');
+        for (const width of [1280, 768, 375]) {
+            await page.setViewportSize({ width, height: 900 });
+            for (let theme = 0; theme < 2; theme++) {
+                await connected.click();
+                await page.mouse.move(0, 0);
+                await disconnected.focus();
+                await page.keyboard.press('Shift+Tab');
+                await expect(connected).toBeFocused();
+                await expect(connected).toHaveAttribute('aria-pressed', 'true');
+                await expect(connected).toHaveCSS('outline-style', 'solid');
+                await page.keyboard.press('Tab');
+                await page.keyboard.press('Space');
+                await expect(disconnected).toHaveAttribute('aria-pressed', 'true');
+                await connected.press('Enter');
+                await expect(connected).toHaveAttribute('aria-pressed', 'true');
+                await page.locator('#theme-toggle').click();
+            }
+        }
+        await page.emulateMedia({ forcedColors: 'active' });
+        await disconnected.focus();
+        await page.keyboard.press('Shift+Tab');
+        await expect(connected).toHaveCSS('outline-style', 'solid');
+    });
+});
+
+test('Outbound guide reveals keyboard actions and sizes embedded navigation', async t => {
+    await visit(t, '/docs/outbound-connectivity/', async page => {
+        const actions = page.locator('.image-actions:visible').first();
+        await actions.locator('.download-btn').focus();
+        await page.keyboard.press('Shift+Tab');
+        await expect(actions.locator('.expand-btn')).toBeFocused();
+        await expect(actions).toHaveCSS('opacity', '1');
+        await page.keyboard.press('Tab');
+        await expect(actions.locator('.download-btn')).toBeFocused();
+        await expect(actions).toHaveCSS('opacity', '1');
+        await page.keyboard.press('Tab');
+        await expect(actions).toHaveCSS('opacity', '0');
+        await page.setContent(`<iframe src="${server.url}/docs/outbound-connectivity/" style="width:100vw;height:100vh;border:0"></iframe>`);
+        const sidebar = page.frameLocator('iframe').locator('body.in-iframe .sidebar');
+        for (const width of [375, 768, 769, 1440]) {
+            await page.setViewportSize({ width, height: 1024 });
+            await expect(sidebar).toHaveCSS('position', width <= 768 ? 'relative' : 'fixed');
+            const height = await sidebar.evaluate(el => el.offsetHeight);
+            if (width <= 768) assert.ok(height < 1024, `Mobile sidebar: ${height}px`);
+            else assert.equal(height, 1024);
+        }
+    });
+});
+
+test('Sizer dialog close controls have descriptive names and support keyboard activation', async t => {
+    await visit(t, '/sizer/?ui=dialog-names', async page => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        const vm = page.locator('[data-workload-type="vm"]');
+        await vm.click();
+        await page.getByRole('button', { name: 'Close workload dialog' }).press('Enter');
+        await expect(page.locator('#add-workload-modal')).toBeHidden();
+        await expect(vm).toBeFocused();
+        await vm.click();
+        await page.locator('#modal-submit-btn').click();
+        for (const [choice, label] of [[/^Connected/, 'Close region picker dialog'], [/^Disconnected/, 'Close Autonomous Cloud Endpoint dialog']]) {
+            const trigger = page.getByRole('button', { name: /Configure in Designer/ });
+            for (const key of ['Space', 'Escape']) {
+                await trigger.click();
+                await page.locator('#connectivity-choice-overlay').getByRole('button', { name: choice }).click();
+                const close = page.getByRole('button', { name: label });
+                await close.focus();
+                await page.keyboard.press('Shift+Tab');
+                await page.keyboard.press('Tab');
+                await expect(close).toBeFocused();
+                await page.keyboard.press(key);
+                await expect(close).toBeHidden();
+                await expect(trigger).toBeFocused();
+            }
+        }
+    });
+});
+
 test('Sizer GA workloads retain scoped caveats through Add, Edit and Delete', { timeout: 120000 }, async t => {
     await visit(t, '/sizer/?ui=workload-availability', async page => {
         await page.getByRole('button', { name: 'Skip', exact: true }).click();

@@ -36,7 +36,7 @@
 - **nanoid**: Maintain the `>=3.3.17 <4.0.0` override. Patched 3.3.17 is available; the temporary GHSA-2v37-7h3g-55p8 audit exception has been removed and must not be reinstated.
 - **postcss**: NEVER allow `postcss` to regress below version **8.5.25**. Earlier releases permit source-map path traversal or disclosure. Pulled in transitively through Stylelint; maintain the `">=8.5.25"` override.
 - **puppeteer**: NEVER allow `puppeteer` to regress below version **25.17.0**. This preserves the removal of vulnerable `extract-zip` and upgrades Chromium BiDi to a dependency path supporting patched Zod 4.x. Puppeteer 25 is ESM-only and requires Node.js 22.12.0 or newer; keep the dynamic imports in the CommonJS test scripts and the matching `engines.node` floor in `package.json`.
-- **picomatch**: Only GHSA-fc5q-39xc-vjpf has a maintainer-approved temporary audit exception, limited to transitive development-only lockfile entries and expiring at **2026-12-18 00:00 UTC**. Do not broaden or silently renew it. Remove it when a patched dependency path is available; keep all other high/critical findings blocking. See `CONTRIBUTING.md`.
+- **Dependency audit**: Block all high and critical findings, including transitive development dependencies. Do not reinstate the exception for withdrawn picomatch advisory GHSA-fc5q-39xc-vjpf. See `CONTRIBUTING.md`.
 
 ## GitHub Pages Publication (`_config.yml`)
 - The live site at `https://azure.github.io/odinforazurelocal/` is built by GitHub Pages using Jekyll. The root `_config.yml` file controls which folders/files are **excluded** from publication (currently: `tools/`, `scripts/`, `tests/`, `test-results/`, `docs/archive/`, `node_modules/`, `package*.json`, lint configs, `CONTRIBUTING.md`).

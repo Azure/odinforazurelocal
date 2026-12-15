@@ -28,13 +28,8 @@ function runAudit(options = {}) {
     let status = 0;
     try {
         vm.runInNewContext(source, {
-            __dirname,
-            Date: class extends Date {
-                static now() { return Date.parse(options.now || '2026-11-18T12:00:00Z'); }
-            },
             console: {
                 log: message => output.push(message),
-                warn: message => output.push(message),
                 error: message => output.push(message)
             },
             process: {
@@ -49,12 +44,6 @@ function runAudit(options = {}) {
                         stderr: ''
                     }) };
                 }
-                if (name === 'fs') {
-                    return { readFileSync: () => JSON.stringify({
-                        packages: options.packages || { 'node_modules/picomatch': { dev: true } }
-                    }) };
-                }
-                if (name === 'path') return path;
                 throw new Error('Unexpected dependency: ' + name);
             }
         });
@@ -64,18 +53,12 @@ function runAudit(options = {}) {
     return { status, output: output.join('\n') };
 }
 
-test('reports the explicitly accepted development advisory without claiming a clean audit', () => {
+test('blocks the formerly exempt transitive picomatch advisory if reported again', () => {
     const result = runAudit();
-    assert.equal(result.status, 0);
-    assert.match(result.output, /Temporarily accepted dev-only advisory/);
-    assert.match(result.output, /expires 2026-12-18 00:00 UTC/);
+    assert.equal(result.status, 1);
+    assert.match(result.output, /Blocking npm audit advisories/);
+    assert.match(result.output, /GHSA-fc5q-39xc-vjpf/);
     assert.doesNotMatch(result.output, /No high or critical npm audit advisories found/);
-});
-
-test('expires the exception at the exact UTC boundary', () => {
-    assert.equal(runAudit({ now: '2026-12-17T23:59:59.999Z' }).status, 0);
-    assert.equal(runAudit({ now: '2026-12-18T00:00:00Z' }).status, 1);
-    assert.equal(runAudit({ now: '2026-12-19T00:00:00Z' }).status, 1);
 });
 
 test('does not exempt another advisory, another package, or critical severity', () => {
@@ -88,30 +71,19 @@ test('does not exempt another advisory, another package, or critical severity', 
     }
 });
 
-test('requires a transitive dependency and every affected lockfile entry to be development-only', () => {
-    for (const options of [
-        { vulnerability: { isDirect: true } },
-        { vulnerability: { nodes: [] } },
-        { packages: {} },
-        { packages: { 'node_modules/picomatch': { dev: false } } },
-        { vulnerability: { nodes: ['node_modules/picomatch', 'node_modules/other/node_modules/picomatch'] } }
-    ]) {
-        assert.equal(runAudit(options).status, 1);
-    }
-});
-
-test('keeps other high and critical advisories blocking alongside the accepted advisory', () => {
+test('reports every blocking advisory for the same package', () => {
     for (const severity of ['high', 'critical']) {
         const result = runAudit({
             vulnerability: {
                 via: [
-                    { title: 'Accepted advisory', url: 'https://github.com/advisories/GHSA-fc5q-39xc-vjpf', severity: 'high' },
+                    { title: 'Formerly exempt advisory', url: 'https://github.com/advisories/GHSA-fc5q-39xc-vjpf', severity: 'high' },
                     { title: 'Another advisory', url: 'https://github.com/advisories/GHSA-other-advisory', severity }
                 ]
             }
         });
         assert.equal(result.status, 1);
-        assert.match(result.output, /Blocking npm audit advisories/);
+        assert.match(result.output, /GHSA-fc5q-39xc-vjpf/);
+        assert.match(result.output, /GHSA-other-advisory/);
     }
 });
 
@@ -154,24 +126,24 @@ test('rejects malformed vulnerability records and advisory entries without claim
     }
 });
 
-test('retains accepted and blocking advisories reached through valid transitive references', () => {
-    for (const accepted of [true, false]) {
+test('blocks high and critical advisories reached through valid transitive references', () => {
+    for (const severity of ['high', 'critical']) {
         const result = runAudit({
             report: {
                 vulnerabilities: {
-                    parent: { severity: 'high', via: ['picomatch'] },
+                    parent: { severity, via: ['picomatch'] },
                     picomatch: {
-                        severity: 'high', isDirect: false, nodes: ['node_modules/picomatch'],
+                        severity, isDirect: false, nodes: ['node_modules/picomatch'],
                         via: [{
-                            title: 'Transitive advisory', severity: 'high',
-                            url: 'https://github.com/advisories/' + (accepted ? 'GHSA-fc5q-39xc-vjpf' : 'GHSA-other-advisory')
+                            title: 'Transitive advisory', severity,
+                            url: 'https://github.com/advisories/GHSA-fc5q-39xc-vjpf'
                         }]
                     }
                 }
             }
         });
-        assert.equal(result.status, accepted ? 0 : 1);
-        assert.match(result.output, accepted ? /explicitly accepted temporary advisory/ : /Blocking npm audit advisories/);
+        assert.equal(result.status, 1);
+        assert.match(result.output, /Blocking npm audit advisories/);
         assert.doesNotMatch(result.output, /No high or critical npm audit advisories found/);
     }
 });

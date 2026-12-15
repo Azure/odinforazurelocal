@@ -4011,6 +4011,7 @@ const RESILIENCY_CONFIG = {
 
 // Current modal state
 let currentModalType = null;
+let workloadModalTrigger = null;
 
 // Handle node count change
 function onNodeCountChange() {
@@ -4500,6 +4501,7 @@ function updateNodeTip() {
 
 // Show add workload modal
 function showAddWorkloadModal(type) {
+    workloadModalTrigger = document.activeElement;
     currentModalType = type;
     const modal = document.getElementById('add-workload-modal');
     const overlay = document.getElementById('modal-overlay');
@@ -4545,7 +4547,7 @@ function showAddWorkloadModal(type) {
     // Focus first input for keyboard accessibility
     requestAnimationFrame(() => {
         const firstInput = modal.querySelector('input, select, textarea');
-        if (firstInput) firstInput.focus();
+        if (firstInput && modal.classList.contains('active')) firstInput.focus();
     });
 }
 
@@ -4557,6 +4559,8 @@ function closeModal() {
     overlay.classList.remove('active');
     currentModalType = null;
     editingWorkloadId = null;
+    workloadModalTrigger?.focus();
+    workloadModalTrigger = null;
     // Reset button text
     const submitBtn = document.getElementById('modal-submit-btn');
     if (submitBtn) submitBtn.textContent = 'Add Workload';
@@ -5658,6 +5662,7 @@ function editWorkload(id) {
     if (!w) return;
     if (w.isAldoFixed) return; // Cannot edit ALDO fixed workload
 
+    workloadModalTrigger = document.activeElement;
     editingWorkloadId = id;
     currentModalType = w.type;
 
@@ -5815,6 +5820,7 @@ function editWorkload(id) {
     if (submitBtn) submitBtn.textContent = 'Update Workload';
     modal.classList.add('active');
     overlay.classList.add('active');
+    modal.querySelector('.modal-close').focus();
 }
 
 // Delete workload
@@ -8913,6 +8919,7 @@ function selectConnectivity(mode) { // eslint-disable-line no-unused-vars
             updateRegionOptions();
             modal.classList.add('active');
             regionOverlay.classList.add('active');
+            modal.querySelector('.modal-close').focus();
         }
     }
 }
@@ -8926,6 +8933,7 @@ function closeAldoFqdnModal() {
     const overlay = document.getElementById('aldo-fqdn-modal-overlay');
     if (modal) modal.classList.remove('active');
     if (overlay) overlay.classList.remove('active');
+    document.querySelector('.btn-designer')?.focus();
 }
 
 function clearAldoFqdnValidation() {
@@ -9001,6 +9009,7 @@ function confirmAldoFqdnAndConfigure() {
         updateRegionOptions();
         modal.classList.add('active');
         overlay.classList.add('active');
+        modal.querySelector('.modal-close').focus();
     }
 }
 
@@ -9010,6 +9019,7 @@ function closeRegionModal() {
     const overlay = document.getElementById('region-modal-overlay');
     if (modal) modal.classList.remove('active');
     if (overlay) overlay.classList.remove('active');
+    document.querySelector('.btn-designer')?.focus();
 }
 
 // User selected a region — build payload and navigate to Designer
@@ -12293,10 +12303,9 @@ function handleSizerKeydown(e) {
         return;
     }
     if (e.key === 'Escape') {
-        // Workload modal takes precedence
-        const modal = document.getElementById('add-workload-modal');
-        if (modal && modal.classList.contains('active')) {
-            closeModal();
+        const modal = document.querySelector('.modal.active');
+        if (modal) {
+            modal.querySelector('.modal-close').click();
             return;
         }
         const staticOverlayClosers = [
@@ -12317,9 +12326,10 @@ function handleSizerKeydown(e) {
 
     // Focus trap inside active modal (Tab / Shift+Tab)
     if (e.key === 'Tab') {
-        const modal = document.getElementById('add-workload-modal');
-        if (!modal || !modal.classList.contains('active')) return;
-        const focusable = modal.querySelectorAll('input, select, textarea, button, [tabindex]:not([tabindex="-1"])');
+        const modal = document.querySelector('.modal.active');
+        if (!modal) return;
+        const focusable = Array.from(modal.querySelectorAll('input, select, textarea, button, a[href], [tabindex]'))
+            .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
         if (focusable.length === 0) return;
         const first = focusable[0];
         const last = focusable[focusable.length - 1];

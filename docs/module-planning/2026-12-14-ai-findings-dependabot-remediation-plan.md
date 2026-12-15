@@ -1,10 +1,60 @@
 # AI findings and Dependabot remediation
 
-**14 December 2026 | Proposed work on `Release`**
+**14 December 2026 | Implemented locally after 0.23.11; delivery pending**
 
-Address nine findings across Designer, the outbound guide, Sizer and PowerPoint.
-Resolve two development-dependency alerts and consolidate three Dependabot PRs
-through [Release PR #338](https://github.com/Azure/odinforazurelocal/pull/338).
+## Implementation status
+
+- Findings 1-9: application, documentation and test changes are in the
+  `Release` worktree. The Sizer meta element was removed; actual `nosniff`
+  delivery remains a separate hosting requirement, not a completed fix.
+- [#330](https://github.com/Azure/odinforazurelocal/pull/330): clean installation
+  resolved HTML Validate's nested minimatch to 11.0.10. The live audit no
+  longer reported minimatch. Confirm alert 52 after default-branch scanning.
+- [#332](https://github.com/Azure/odinforazurelocal/pull/332): applied the
+  setup-node 7.2.0 and CodeQL 4.39.5 pins. CI installs from the lockfile and
+  fails after exhausted retries. Both previously failing disaggregated PDF
+  cases passed before and after the changes. Hosted CI remains unverified.
+- [#339](https://github.com/Azure/odinforazurelocal/pull/339): deferred.
+  Required package versions were unavailable locally. Retain the current
+  Node range and ESLint configuration. The live audit still reports glob
+  7.2.3 (alert 53); do not close this PR as superseded.
+
+### Local validation
+
+Baseline `ea0b6d6`, Node 26.13.0, npm 11.20.0. File mode passed 1,764/1,764;
+HTTP 2,063/2,063; runner 12/12; audit policy 11/11; real-control UI 54/54.
+HTML and CSS lint passed, JS lint had three existing warnings and no errors.
+The live audit returned six moderate findings and no high or critical findings.
+The complete release matrices and minimum-runtime checks remain pending.
+
+PowerPoint package and XML smoke checks passed, including all 50 long notes,
+mixed workloads, FC and iSCSI. Native PowerPoint opened the 125-slide HCI
+stress deck and 18-slide disaggregated FC deck. Text bounds fit all 110
+Sizer workload and recommendation slides. Representative workload, advisory,
+SAN and topology slides were visually inspected. The FC deck was generated
+through real Designer controls on an isolated local server because the demo
+port served a different build; the headed demo was not run.
+
+User-visible changes are recorded under `[Unreleased]`. The README and in-app
+What's New summaries describe the published 0.23.11 release, so they remain
+unchanged until the next release is prepared.
+
+## Pre-implementation baseline
+
+[PR #338](https://github.com/Azure/odinforazurelocal/pull/338) merged the plan,
+not its implementation. [PR #340](https://github.com/Azure/odinforazurelocal/pull/340)
+added SAN planning and export coverage. At `ea0b6d6` on both `main` and
+`Release`, all nine reported code patterns remain. This is a source review,
+not a fresh UI or PowerPoint test run.
+
+| Original findings | Evidence at the merged revision |
+| --- | --- |
+| Designer and outbound guide (1-3) | Selection still overrides focus, diagram actions still require hover, and the embedded sidebar still forces `100vh` on mobile. |
+| Sizer (4-5) | All three symbol-only close buttons still lack explicit names, and the unsupported MIME meta element remains. |
+| PowerPoint and smoke tests (6-9) | Notes still paginate by count, workloads are capped at 24 bullets, advisory labels still use `B45309`, and the test checks three slides and the final note rather than the full sequence. |
+| Dependencies and CI | Alerts 52 and 53 and PRs #330, #332 and #339 remain open. Neither the dependency updates nor the workflow pins were incorporated. |
+
+Deliver the remaining work through the next `Release` to `main` PR.
 Keep sizing formulas, JSON contracts, offline operation and unrelated report
 layouts unchanged. No application version bump is proposed.
 
@@ -13,9 +63,7 @@ layouts unchanged. No application version bump is proposed.
 | Decision | Recommendation | If unresolved |
 | --- | --- | --- |
 | Node.js support | Approve narrowing the supported range only after testing the proposed ESLint dependency graph. | Retain existing support. Evaluate another maintained parent upgrade or mark the glob fix blocked. |
-| Diagram button names | Include explicit names for the dynamically created expand and download buttons alongside the visibility fix. | Verify existing accessible names and keep the CSS fix independent. |
 | HTTP response headers | Identify whether the hosting owner can deliver `X-Content-Type-Options: nosniff`. | Document the hosting limitation. Do not claim the meta removal enables protection. |
-| Native PowerPoint | Arrange a reviewer with desktop PowerPoint for visual acceptance. | Retain synthetic decks outside version control and mark native inspection blocked. |
 
 These decisions need not delay independent fixes. Do not change hosting,
 raise runtime requirements or dismiss alerts to get a passing result.
@@ -24,7 +72,7 @@ raise runtime requirements or dismiss alerts to get a passing result.
 
 Refresh the branch, alerts and PR checks. Integrate `main` into `Release`
 without rebasing or force-pushing. Keep the work in focused commits on
-`Release`, with no additional release PRs.
+`Release`. No release PR was open at review time; recheck before opening one.
 
 Before changing tooling, record the revision, Node/npm versions, dependency
 tree, audit, lint, UI and PPTX smoke results. Reproduce the two PDF failures
@@ -72,25 +120,25 @@ direct and transitive package versions. If any are unavailable locally:
   `npm ci` locally against the proposed lockfile and repeat the full lint,
   regression and audit checks before marking the migration complete.
 
-Record each required check for the proposed graph as **Passed**, **Failed**,
+Record each required check for the #330 graph (excluding deferred #339) as **Passed**, **Failed**,
 **Blocked** or **Not run**. Note the reason for any blocked check.
 
 | Required check | Local | CI |
 | --- | --- | --- |
-| Package availability | Not run | Not run |
-| Integrity verification | Not run | Not run |
-| Clean installation | Not run | Not run |
-| Lint and regression tests | Not run | Not run |
-| Dependency audit | Not run | Not run |
+| Package availability | Passed | Not run |
+| Integrity verification | Passed | Not run |
+| Clean installation | Passed | Not run |
+| Lint and regression tests | Passed | Not run |
+| Dependency audit (high/critical gate) | Passed | Not run |
 
 ### ESLint compatibility gate
 
 PR #339 proposes ESLint 10.17.0, which requires `^20.19.0 || ^22.13.0 || >=24`.
 ODIN declares `>=22.12.0`, including Node 22.12.x and 23.x. The proposed
 intersection is `^22.13.0 || >=24`, **not** `>=22.13.0`. Confirm all other
-dependencies support it before requesting approval. CI currently installs
-`eslint@8` over the declared dependency, so its green lint result does not
-validate ESLint 10.
+dependencies support it before requesting approval. PR #339's original lint
+job installed `eslint@8` over the declared dependency, so that green result
+does not validate ESLint 10.
 
 If adopting ESLint 10:
 
@@ -110,10 +158,13 @@ lint, test, export and audit jobs in `.github/workflows/test.yml`; fail after
 exhausted retries. Keep CodeQL pins aligned in `.github/workflows/codeql.yml`.
 Preserve existing dependency floors and audit policy.
 
-**Time-sensitive gate:** the picomatch exception expires **2026-12-18 at
-00:00 UTC**. Remove it if a patched path is available. Otherwise let expiry
-block as designed; do not broaden or renew it. Rerun the live audit if
-validation crosses expiry. Do not reinstate the removed nanoid exception.
+**Audit gate (15 December):** GitHub withdrew the picomatch advisory
+[GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
+on 18 November as not a security issue. Removed the exception from
+`scripts/check-npm-audit.js` and updated contributor guidance. The revised
+policy tests passed 9/9, including rejection of the formerly exempt finding.
+The live audit reported no high or critical advisories.
+No dependency update is needed. Do not reinstate the nanoid exception.
 
 ## 3. Fix keyboard access, embedded layout and Sizer metadata
 
@@ -136,8 +187,10 @@ colors for focus checks. Exercise the standalone and embedded guide at 375,
 
 Limit changes in `report/pptx-export.js` to Sizer notes and workloads. Route
 both through height-aware pagination **before** the generic 24-bullet limit.
-Leave other sections, diagram layouts, S2D slides and existing continuation
-rules unchanged. Keep the exporter browser-only and offline-capable.
+The SAN Deployment section added in 0.23.11 also uses `paginateBullets: true`.
+Do not use that flag alone to select the new behavior. Preserve SAN pagination
+and font sizing, other diagram layouts, S2D slides and existing continuation
+rules. Keep the exporter browser-only and offline-capable.
 
 ### Finding 6: Sizing notes overflow the card
 
@@ -186,14 +239,16 @@ just a matching GPU string anywhere in the deck.
 | 24 multiline notes; one 2,000-character note with many breaks; 50 maximum-length notes | No clipping or lost content. Include blank lines, long tokens, Unicode, XML-special characters and styled advisories. |
 | Mixed workloads with long names and multiple GPU pools exceeding 24 bullets | All groups, totals and details survive in order, including the last workload. |
 | HCI and disaggregated decks, with and without Sizer data | Preserve section order, metadata, sources, diagrams, hyperlinks and footers. |
+| SAN Deployment with FC and iSCSI | Retain the existing SAN report checks and verify that notes/workload pagination does not change SAN rows, sizing or continuation slides. |
 
-Review the static `paginateBullets: true` guard in `scripts/run-tests.js` if
-dispatch changes. Retain behavioral coverage for both sections. Package and
-text checks cannot prove visual fit.
+The static `paginateBullets: true` guard in `scripts/run-tests.js` can now
+match SAN even if notes lose pagination. Check notes and workloads independently
+in the generated deck. Package and text checks cannot prove visual fit.
 
 ## 5. Validate and deliver
 
-1. Update `CHANGELOG.md` under `[Unreleased]`. Review `README.md` and
+1. For implemented user-visible fixes, create or update `[Unreleased]` above
+   the published 0.23.11 entry in `CHANGELOG.md`. Review `README.md` and
    `js/changelog.js` for user-visible fixes; document any unchanged summary.
    Check rendered What's New and keep historical entries intact.
 2. On a clean install, verify the resolved tree excludes affected versions for
@@ -227,8 +282,10 @@ git diff --check
    prompts, clipping, readability and layout. Report package generation,
    XML/content checks and native inspection separately. Keep generated decks,
    videos and diagnostics out of commits.
-5. Update the existing Release PR with scope, versions, action pins and
-   evidence. Wait for exact-head checks, including UI/PDF and PPTX smoke.
+5. Open or update the single `Release` to `main` PR with scope, versions,
+   action pins and evidence for each numbered finding. Identify any deferred
+   items and leave this plan active until the fixes ship. Wait for exact-head
+   checks, including UI/PDF and PPTX smoke.
    Link the replacement before closing only fully superseded Dependabot PRs.
    Do not merge dependency PRs directly into `main`.
 6. A human merges the approved Release PR. After default-branch scanning,

@@ -730,7 +730,7 @@ function checkReportPresentationContracts() {
         { label: 'Disconnected report scenario label', source: reportJs, value: 'Disconnected control plane' },
         { label: 'Generic Advisory heading parser', source: reportJs, value: 'function parseSizerAdvisory(note)' },
         { label: 'PowerPoint workflow subtitle', source: pptxJs, value: 'function getWorkflowSubtitle(state)' },
-        { label: 'PowerPoint sizing note pagination', source: pptxJs, value: 'paginateBullets: true' },
+        { label: 'PowerPoint Sizer pagination', source: pptxJs, value: 'paginateSizerBullets(extracted)' },
         { label: 'Customer-facing GPU rack legend', source: rackSvgJs, value: "label: 'GPU Enabled'" },
         { label: 'Portable ToR tool report link', source: reportJs, value: 'https://azure.github.io/odinforazurelocal/switch-config/' },
         { label: 'Visible ToR tool report planning aid', source: reportJs, value: 'class="report-planning-aid"' },

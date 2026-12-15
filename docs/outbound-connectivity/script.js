@@ -330,12 +330,14 @@ document.addEventListener('DOMContentLoaded', function() {
         expandBtn.className = 'image-action-btn expand-btn';
         expandBtn.innerHTML = '+';
         expandBtn.title = 'View larger';
+        expandBtn.setAttribute('aria-label', 'View larger diagram');
 
         // Download button
         const downloadBtn = document.createElement('button');
         downloadBtn.className = 'image-action-btn download-btn';
         downloadBtn.innerHTML = '⬇';
         downloadBtn.title = 'Download SVG';
+        downloadBtn.setAttribute('aria-label', 'Download SVG');
 
         actionsDiv.appendChild(expandBtn);
         actionsDiv.appendChild(downloadBtn);
