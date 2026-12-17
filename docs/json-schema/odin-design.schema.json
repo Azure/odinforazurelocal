@@ -9,7 +9,7 @@
   "properties": {
     "version": {
       "type": "string",
-      "description": "App version that produced the file (shared ODIN_VERSION from js/version.js). Metadata only. Version 0.23.11 adds optional SAN planning fields; earlier designs remain importable."
+      "description": "App version that produced the file (shared ODIN_VERSION from js/version.js). Metadata only. Version 0.23.11 adds optional SAN planning fields; 0.23.13 changes no export fields. Earlier designs remain importable."
     },
     "exportedAt": {
       "type": "string",

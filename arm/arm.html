@@ -4,7 +4,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="X-Content-Type-Options" content="nosniff">
 
     <meta name="referrer" content="no-referrer">
     <link rel="icon" type="image/png" href="../images/odin-logo.png">
@@ -288,7 +287,7 @@
                         </div>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                             <div>
-                                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Tenant ID <span style="font-weight: normal; color: var(--text-secondary);">(Optional)</span></label>
+                                <label for="input-tenant-id" style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Tenant ID <span style="font-weight: normal; color: var(--text-secondary);">(Optional)</span></label>
                                 <input type="text" id="input-tenant-id" placeholder="00000000-0000-0000-0000-000000000000"
                                        pattern="^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
                                        style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); color: var(--text-primary); border-radius: 4px; font-family: monospace;"
@@ -296,19 +295,19 @@
                                 <p id="tenant-id-error" style="font-size: 0.8rem; color: #ef4444; margin-top: 0.25rem; display: none;">Invalid GUID format</p>
                             </div>
                             <div>
-                                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Subscription ID</label>
+                                <label for="input-subscription-id" style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Subscription ID</label>
                                 <input type="text" id="input-subscription-id" placeholder="00000000-0000-0000-0000-000000000000"
                                        style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); color: var(--text-primary); border-radius: 4px; font-family: monospace;"
                                        oninput="updateParameters()">
                             </div>
                             <div>
-                                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Resource Group Name</label>
+                                <label for="input-resource-group" style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Resource Group Name</label>
                                 <input type="text" id="input-resource-group" placeholder="rg-azurelocal-prod"
                                        style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); color: var(--text-primary); border-radius: 4px;"
                                        oninput="updateParameters()">
                             </div>
                             <div>
-                                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Deployment Name</label>
+                                <label for="input-deployment-name" style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Deployment Name</label>
                                 <input type="text" id="input-deployment-name" placeholder="azurelocal-deployment"
                                        style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); color: var(--text-primary); border-radius: 4px;"
                                        oninput="updateParameters()">
@@ -321,27 +320,27 @@
                         <h4 style="margin: 0 0 1rem 0; color: var(--accent-purple); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em;">Cluster Configuration</h4>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                             <div>
-                                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Cluster Name</label>
+                                <label for="input-cluster-name" style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Cluster Name</label>
                                 <input type="text" id="input-cluster-name" placeholder="azurelocal-cluster"
                                        style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); color: var(--text-primary); border-radius: 4px;"
                                        oninput="updateParameters()">
                                 <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">Max 15 characters, letters/numbers/hyphens</p>
                             </div>
                             <div>
-                                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Custom Location Name <span style="font-weight: normal; color: var(--text-secondary);">(Optional)</span></label>
+                                <label for="input-custom-location" style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Custom Location Name <span style="font-weight: normal; color: var(--text-secondary);">(Optional)</span></label>
                                 <input type="text" id="input-custom-location" placeholder="azurelocal-customlocation"
                                        style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); color: var(--text-primary); border-radius: 4px;"
                                        oninput="updateParameters()">
                             </div>
                             <div id="witness-storage-container" style="display: none;">
-                                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Cloud Witness Storage Account</label>
+                                <label for="input-witness-storage" style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Cloud Witness Storage Account</label>
                                 <input type="text" id="input-witness-storage" placeholder="azurelocalwitness"
                                        style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); color: var(--text-primary); border-radius: 4px;"
                                        oninput="updateParameters()">
                                 <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">Required when the witness type is Cloud</p>
                             </div>
                             <div id="ou-path-container">
-                                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">OU Path <span style="font-weight: normal; color: var(--text-secondary);">(Optional)</span></label>
+                                <label for="input-ou-path" style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">OU Path <span style="font-weight: normal; color: var(--text-secondary);">(Optional)</span></label>
                                 <input type="text" id="input-ou-path" placeholder="OU=AzureLocal,DC=contoso,DC=com"
                                        style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); color: var(--text-primary); border-radius: 4px;"
                                        oninput="updateParameters()">
@@ -354,21 +353,21 @@
                         <h4 style="margin: 0 0 1rem 0; color: var(--accent-green); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em;">Azure Resources</h4>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                             <div>
-                                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Key Vault Name</label>
+                                <label for="input-keyvault-name" style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Key Vault Name</label>
                                 <input type="text" id="input-keyvault-name" placeholder="kv-azurelocal-prod"
                                        style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); color: var(--text-primary); border-radius: 4px;"
                                        oninput="updateParameters()">
                                 <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">3-24 chars, globally unique</p>
                             </div>
                             <div>
-                                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Diagnostic Storage Account</label>
+                                <label for="input-diagnostic-storage" style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Diagnostic Storage Account</label>
                                 <input type="text" id="input-diagnostic-storage" placeholder="stazurelocaldiag"
                                        style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); color: var(--text-primary); border-radius: 4px;"
                                        oninput="updateParameters()">
                                 <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">3-24 chars, lowercase letters/numbers only</p>
                             </div>
                             <div style="grid-column: span 2;">
-                                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">HCI Resource Provider Object ID</label>
+                                <label for="input-hci-rp-object-id" style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">HCI Resource Provider Object ID</label>
                                 <input type="text" id="input-hci-rp-object-id" placeholder="00000000-0000-0000-0000-000000000000"
                                        style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); color: var(--text-primary); border-radius: 4px; font-family: monospace;"
                                        oninput="updateParameters()">

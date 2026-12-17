@@ -4,7 +4,7 @@
 
 <h1 align="center">ODIN for Azure Local</h1>
 
-## Version 0.23.12 - Available here: https://aka.ms/ODIN
+## Version 0.23.13 - Available here: https://aka.ms/ODIN
 
 A browser-based planning toolkit for Azure Local (formerly Azure Stack HCI). ODIN combines architecture design, workload-based hardware sizing, storage planning, network and switch configuration, reference architectures, and deployment/report outputs. Configuration data is processed locally in the browser.
 
@@ -49,10 +49,10 @@ A browser-based planning toolkit for Azure Local (formerly Azure Stack HCI). ODI
 
 ## What's New
 
-### Version 0.23.12 - December 15, 2026
+### Version 0.23.13 - December 17, 2026
 
-- **PowerPoint exports** — Long sizing notes and workload lists continue across slides without losing GPU details or subtotals. Advisory labels are easier to read.
-- **Keyboard and mobile access** — See keyboard focus on selected Designer cards, return to the previous control after closing Sizer dialogs, and use diagram controls by keyboard or touch in the outbound guide. Sizer navigation adapts to the screen width. On small screens, statistics stack, workload actions wrap, and the embedded guide fits better.
+- **Sizer 3D racks** — Servers start at U1 on racks without a SAN. Uplinks follow switch positions, and used space includes SAN appliances and Fibre Channel switches.
+- **ARM and the outbound guide** — Select an ARM field by clicking its label. Reach Copy and diagram controls by keyboard or touch, open the mobile menu below the navigation bar, and keep diagram colours after print preview.
 
 See [version history](docs/version-history/README.md) for previous release summaries and [CHANGELOG.md](CHANGELOG.md) for the full change record.
 

@@ -971,8 +971,8 @@ function generateNUnitXML(results, passed, failed, total) {
                 const safeExpected = String(test.expected).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
                 const safeActual = String(test.actual).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
                 xml += `        <failure>\n`;
-                xml += `          <message><![CDATA[Expected: ${safeExpected}, Got: ${safeActual}]]></message>\n`;
-                xml += `          <stack-trace><![CDATA[Expected: ${safeExpected}\nActual: ${safeActual}]]></stack-trace>\n`;
+                xml += `          <message>Expected: ${safeExpected}, Got: ${safeActual}</message>\n`;
+                xml += `          <stack-trace>Expected: ${safeExpected}\nActual: ${safeActual}</stack-trace>\n`;
                 xml += `        </failure>\n`;
             }
             
@@ -1032,7 +1032,11 @@ function generateJUnitXML(results, passed, failed, total) {
     return xml;
 }
 
-(async () => {
+module.exports = { generateNUnitXML };
+
+if (require.main === module) runTests();
+
+async function runTests() {
     let browser;
     let page;
     let server;
@@ -1253,4 +1257,4 @@ function generateJUnitXML(results, passed, failed, total) {
             }
         }
     }
-})();
+}
