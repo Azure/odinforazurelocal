@@ -6,6 +6,11 @@ Return to the [ODIN README](../../README.md).
 
 ### Version 0.23.x Series (August-December 2026)
 
+#### 0.23.12 - December 15, 2026
+
+- **PowerPoint exports** — Long sizing notes and workload lists continue across slides without losing GPU details or subtotals. Advisory labels are easier to read.
+- **Keyboard and mobile access** — See keyboard focus on selected Designer cards, return to the previous control after closing Sizer dialogs, and use diagram controls by keyboard or touch in the outbound guide. Sizer navigation adapts to the screen width. On small screens, statistics stack, workload actions wrap, and the embedded guide fits better.
+
 #### 0.23.11 - December 14, 2026
 
 - **SAN planning** — Select Disk witness and reserve a dedicated 1 GB LUN, size a [rack-aware FC SAN (preview)](https://learn.microsoft.com/azure/azure-local/deploy/deploy-rack-aware-cluster-storage-area-network) across two equal zones, or plan each iSCSI machine's source addresses and authentication type without storing credentials.

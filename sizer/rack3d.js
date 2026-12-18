@@ -48,25 +48,20 @@ const COLORS = {
 
 // ── Helpers ──────────────────────────────────
 
-function disposeMesh(obj) {
-    if (obj.geometry) obj.geometry.dispose();
-    if (obj.material) {
-        if (Array.isArray(obj.material)) {
-            obj.material.forEach(function(m) { m.dispose(); });
-        } else {
-            obj.material.dispose();
-        }
-    }
-}
-
 function clearScene(scene) {
-    while (scene.children.length > 0) {
-        const child = scene.children[0];
-        if (child.traverse) {
-            child.traverse(function(c) { if (c.isMesh) disposeMesh(c); });
-        }
-        scene.remove(child);
-    }
+    const resources = new Set();
+    scene.traverse(function(obj) {
+        if (!obj.isMesh && !obj.isSprite) return;
+        // Three.js shares sprite geometry across scenes.
+        if (obj.isMesh) resources.add(obj.geometry);
+        const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+        materials.forEach(function(material) {
+            if (material.map && material.map !== _rack3d.azureLogoTexture) resources.add(material.map);
+            resources.add(material);
+        });
+    });
+    resources.forEach(function(resource) { resource.dispose(); });
+    scene.clear();
 }
 
 function makeTextSprite(text, fontSize, color) {
@@ -710,10 +705,8 @@ function placeSanAppliance(rackGroup, baseY, uStart, label) {
 
 // ── Core network for rack-aware and disaggregated topologies ──
 
-function placeCoreNetwork(scene, rack1X, rack2X, spineCount, allRackCount, rackStartX, isDisaggLayout, rackPositions) {
+function placeCoreNetwork(scene, rack1X, rack2X, spineCount, isDisaggLayout, rackPositions, racks) {
     spineCount = spineCount || 2;
-    allRackCount = allRackCount || 2;
-    rackStartX = rackStartX || rack1X;
     const routerX = (rack1X + rack2X) / 2;
     const routerZ = 0;
 
@@ -813,8 +806,9 @@ function placeCoreNetwork(scene, rack1X, rack2X, spineCount, allRackCount, rackS
     const spineStackTopY = baseY + (spineCount - 1) * (rHeight + spineGap) + rHeight / 2;
 
     // QSFP port X offset helper (port index 0-3)
-    function qsfpX(rackCx, portIdx) {
-        return rackCx - torDeviceW / 2 + 0.04 + portIdx * (qsfpW + 0.008);
+    function qsfpX(pos, portIdx) {
+        const localX = -torDeviceW / 2 + 0.04 + portIdx * (qsfpW + 0.008);
+        return pos.x + pos.facing * localX;
     }
 
     // Hoisted out of the per-rack loop so each helper is created once per
@@ -858,23 +852,14 @@ function placeCoreNetwork(scene, rack1X, rack2X, spineCount, allRackCount, rackS
     // Connect every rack's ToR to the bottom spine switch. All racks (in
     // either single-row or two-row disaggregated layouts) land on the
     // spine's rear face.
-    for (let ri = 0; ri < allRackCount; ri++) {
-        let rackX_i, rackZ_i, rackFacing_i;
-        if (rackPositions && rackPositions[ri]) {
-            rackX_i = rackPositions[ri].x;
-            rackZ_i = rackPositions[ri].z;
-            rackFacing_i = rackPositions[ri].facing || 1;
-        } else {
-            rackX_i = rackStartX + ri * (RACK.WIDTH + RACK.GAP_BETWEEN);
-            rackZ_i = 0;
-            rackFacing_i = 1;
-        }
+    for (let ri = 0; ri < rackPositions.length; ri++) {
+        const pos = rackPositions[ri];
         // Rear-of-ToR port face in world Z (no aisle exit yet)
-        const rearPortZ = rackZ_i + torQsfpZ * rackFacing_i;
+        const rearPortZ = pos.z + torQsfpZ * pos.facing;
         // Horizontal exit point pushed into the hot aisle so the cable
         // clearly leaves the rear of the ToR before rising up.
         const AISLE_EXIT = 0.06;
-        const exitZ = rackZ_i + (torQsfpZ + AISLE_EXIT) * rackFacing_i;
+        const exitZ = pos.z + (torQsfpZ + AISLE_EXIT) * pos.facing;
         // Terminate all uplink cables on the spine's rear face (classic
         // top-of-row cabling) regardless of single-row or two-row layout.
         // In two-row mode the cables still exit the rear of each rack's ToR
@@ -887,15 +872,17 @@ function placeCoreNetwork(scene, rack1X, rack2X, spineCount, allRackCount, rackS
         // rises, crosses over, then drops down the SIDE of the spine (just
         // past its left or right face) before turning in to land on the
         // rear face. This avoids cables visibly passing through the spine body.
-        const rackSide = rackX_i < routerX ? -1 : 1;          // -1 = drop on spine left, +1 = right
+        const rackSide = pos.x < routerX ? -1 : 1;          // -1 = drop on spine left, +1 = right
         const spineSideX = routerX + rackSide * (rWidth / 2 + 0.09); // well past the spine side face
 
         // Give each of the two cables a slightly different landing X within
         // the rack's side of the spine rear face (so they don't overlap).
         makeUplinkCable(ri, spineSideX, rearPortZ, exitZ, spineCableZ,
-            qsfpX(rackX_i, 2), tor1QsfpY, sideLandingX(rackSide, 0.15), routerBottomY);
-        makeUplinkCable(ri, spineSideX, rearPortZ, exitZ, spineCableZ,
-            qsfpX(rackX_i, 3), tor2QsfpY, sideLandingX(rackSide, 0.25), routerBottomY);
+            qsfpX(pos, 2), tor1QsfpY, sideLandingX(rackSide, 0.15), routerBottomY);
+        if (racks[pos.rackIndex].tor >= 2) {
+            makeUplinkCable(ri, spineSideX, rearPortZ, exitZ, spineCableZ,
+                qsfpX(pos, 3), tor2QsfpY, sideLandingX(rackSide, 0.25), routerBottomY);
+        }
     }
 
     // ── Pink/Magenta cables: SMB Storage Trunks — rack-aware only (not disaggregated) ──
@@ -1314,7 +1301,6 @@ function renderRack3D(config) { // eslint-disable-line no-redeclare, no-unused-v
                 facing: -1
             });
         }
-        startX = Math.min(backStartX, frontStartX);
     } else {
         const totalWidth = rackCount * RACK.WIDTH + (rackCount - 1) * RACK.GAP_BETWEEN;
         startX = -totalWidth / 2 + RACK.WIDTH / 2;
@@ -1357,6 +1343,7 @@ function renderRack3D(config) { // eslint-disable-line no-redeclare, no-unused-v
         infoText.innerHTML = 'Interactive 3D preview of the estimated rack layout. Each server machine occupies 2U, ToR switches occupy 1U each. The cables from each machine to the ToR switches are not shown.<br><span id="rack-viz-rackaware-note" style="display:none;">Rack-aware deployments show balanced distribution of machines across two cabinets, in real deployments these can be in separate rooms or datacenter locations.<br></span>' + twoRowNote + disaggSanNote + '<br>⚠️ This is an approximate representation only, contact your preferred hardware OEM partner for detailed physical space requirements for their Azure Local solutions.';
     }
 
+    let occupiedU = 0;
     for (let r = 0; r < rackCount; r++) {
         const pos = rackPositions[r];
         const rackIndex = pos.rackIndex;
@@ -1404,21 +1391,17 @@ function renderRack3D(config) { // eslint-disable-line no-redeclare, no-unused-v
         // heavy servers low, switches stay at the top). The first node sits at the
         // lowest free U above any SAN appliance and each node stacks upward.
         const topServerU = RACK.TOTAL_U - rackInfo.tor - 1 - fcSwitchCount; // highest U below switches + BMC + FC
-        // placeServer() is called with (serverStartU - 1), so a server occupies real
-        // U (serverStartU-1)..(serverStartU). When a 5U SAN appliance sits at U1-U5,
-        // the first server must start at serverStartU = sanApplianceU + 2 so its
-        // bottom (serverStartU-1) lands at U6 — directly on top of the SAN, not
-        // overlapping its top U. Standard racks (no SAN) keep the original bottom of 1.
-        const bottomLimit = sanApplianceU > 0 ? sanApplianceU + 2 : 1; // don't overlap SAN appliance at bottom
+        occupiedU += rackInfo.tor + 1 + fcSwitchCount + sanApplianceU; // includes one BMC
         let nodeOffset = 0;
         for (let pr = 0; pr < rackIndex; pr++) { nodeOffset += racks[pr].nodes; }
         for (let n = 0; n < rackInfo.nodes; n++) {
-            const serverStartU = bottomLimit + (n * 2); // 2U per server, bottom-up
-            if (serverStartU > topServerU) break;
+            const serverStartU = sanApplianceU + 1 + (n * 2); // U1, or U6 above the SAN
+            if (serverStartU + 1 > topServerU) break;
             const color = COLORS.SERVER;
             const nodeLabel = 'Machine ' + (nodeOffset + n + 1);
-            placeServer(rack.group, rack.baseY, serverStartU - 1, color,
+            placeServer(rack.group, rack.baseY, serverStartU, color,
                 nodeLabel, false, config.diskCount || 8, config.portCount || 4);
+            occupiedU += 2;
         }
 
         // Rack label above (just above the rack frame, below the core router).
@@ -1443,7 +1426,7 @@ function renderRack3D(config) { // eslint-disable-line no-redeclare, no-unused-v
             if (rackPositions[rp].x > maxRackX) maxRackX = rackPositions[rp].x;
         }
         const spineCount = config.spineCount || 2;
-        placeCoreNetwork(_rack3d.scene, minRackX, maxRackX, spineCount, rackCount, startX, isDisaggregated, rackPositions);
+        placeCoreNetwork(_rack3d.scene, minRackX, maxRackX, spineCount, isDisaggregated, rackPositions, racks);
     } else {
         // Core switch/router for standard (single-rack) clusters
         placeStandardCoreNetwork(_rack3d.scene, startX, torPerRack, nodeCount);
@@ -1528,10 +1511,7 @@ function renderRack3D(config) { // eslint-disable-line no-redeclare, no-unused-v
     const usedU = document.getElementById('rack-viz-used-u');
     const totalU = document.getElementById('rack-viz-total-u');
     if (usedU && totalU) {
-        const nodesU = nodeCount * 2;
-        const switchesU = torPerRack * rackCount;
-        const bmcU_count = rackCount; // 1 BMC switch per rack
-        usedU.textContent = (nodesU + switchesU + bmcU_count) + 'U used';
+        usedU.textContent = occupiedU + 'U used';
         totalU.textContent = (RACK.TOTAL_U * rackCount) + 'U total';
     }
 

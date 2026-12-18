@@ -82,6 +82,14 @@ async function edit(input, value) {
     await input.press('Tab');
 }
 
+async function waitForDesignerHandoff(page) {
+    await page.waitForURL(/from=sizer/);
+    const guide = page.locator('#designer-onboarding-overlay');
+    await guide.getByRole('button', { name: 'Skip', exact: true }).click();
+    await expect(guide).toBeHidden();
+    await expect(page.locator('#sizer-import-banner')).toBeVisible();
+}
+
 async function openOutput(page, button) {
     const [output] = await Promise.all([page.waitForEvent('popup'), page.locator(button).click()]);
     await output.waitForLoadState();
@@ -125,6 +133,69 @@ test('Selected Designer cards retain keyboard focus styling', async t => {
     });
 });
 
+test('Outbound guide reveals Copy on hover, keyboard focus and touch', async t => {
+    await visit(t, '/docs/outbound-connectivity/', async (page, context) => {
+        const block = page.locator('.code-block').first();
+        const copy = block.getByRole('button', { name: /Copy/ });
+        await expect(copy).toHaveCSS('opacity', '0');
+        await block.evaluate(el => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
+        await block.hover();
+        await expect(copy).toHaveCSS('opacity', '1');
+        await copy.focus();
+        await page.mouse.move(0, 0);
+        await expect(copy).toHaveCSS('opacity', '1');
+        await page.keyboard.press('Tab');
+        await expect(copy).toHaveCSS('opacity', '0');
+        await page.keyboard.press('Shift+Tab');
+        await expect(copy).toBeFocused();
+        await expect(copy).toHaveCSS('opacity', '1');
+        await page.keyboard.press('Tab');
+        await expect(copy).toHaveCSS('opacity', '0');
+        await page.setViewportSize({ width: 375, height: 667 });
+        const session = await context.newCDPSession(page);
+        await session.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+        await expect(copy).toHaveCSS('opacity', '1');
+    });
+});
+
+test('Outbound guide keeps focus in named diagram dialogs and restores the opener', async t => {
+    await visit(t, '/docs/outbound-connectivity/', async page => {
+        const container = page.locator('.diagram-container').first();
+        const image = container.locator('.diagram');
+        const expand = container.getByRole('button', { name: 'View larger diagram' });
+        const dialog = page.getByRole('dialog', { name: await image.getAttribute('alt') });
+        const close = dialog.getByRole('button', { name: 'Close diagram' });
+        await expand.press('Enter');
+        await expect(close).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(dialog.locator('.close-btn')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(close).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(dialog.getByRole('button', { name: /Download SVG/ })).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await expect(expand).toBeFocused();
+        await image.click();
+        await close.click();
+        await expect(expand).toBeFocused();
+    });
+});
+
+test('Outbound guide prints diagrams without changing their screen styles', async t => {
+    await visit(t, '/docs/outbound-connectivity/', async page => {
+        const diagram = page.locator('.diagram-container.private-path').first();
+        const styles = () => diagram.evaluate(el => [el.style.cssText, getComputedStyle(el).background, getComputedStyle(el).border]);
+        const screen = await styles();
+        await page.emulateMedia({ media: 'print' });
+        await expect(diagram).toHaveCSS('background-image', 'none');
+        await expect(diagram).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+        await page.pdf();
+        await page.emulateMedia({ media: 'screen' });
+        assert.deepEqual(await styles(), screen);
+    });
+});
+
 test('Outbound guide reveals keyboard actions and sizes embedded navigation', async t => {
     await visit(t, '/docs/outbound-connectivity/', async page => {
         const actions = page.locator('.image-actions:visible').first();
@@ -137,11 +208,29 @@ test('Outbound guide reveals keyboard actions and sizes embedded navigation', as
         await expect(actions).toHaveCSS('opacity', '1');
         await page.keyboard.press('Tab');
         await expect(actions).toHaveCSS('opacity', '0');
+        await page.setViewportSize({ width: 375, height: 667 });
+        const menu = page.getByRole('button', { name: 'Toggle guide navigation' });
+        const bar = await page.locator('.odin-tab-nav').boundingBox();
+        await expect(menu).toBeVisible();
+        assert.ok((await menu.boundingBox()).y >= bar.y + bar.height);
+        await menu.click();
+        await expect(page.locator('.sidebar')).toBeVisible();
+        await menu.click();
+        await expect(page.locator('.sidebar')).toBeHidden();
         await page.setContent(`<iframe src="${server.url}/docs/outbound-connectivity/" style="width:100vw;height:100vh;border:0"></iframe>`);
         const sidebar = page.frameLocator('iframe').locator('body.in-iframe .sidebar');
         for (const width of [375, 768, 769, 1440]) {
             await page.setViewportSize({ width, height: 1024 });
             await expect(sidebar).toHaveCSS('position', width <= 768 ? 'relative' : 'fixed');
+            const toggle = page.frameLocator('iframe').locator('.menu-toggle');
+            if (width <= 768) {
+                await expect(toggle).toHaveCSS('top', '10px');
+                await toggle.click();
+                await expect(sidebar).toBeVisible();
+                await toggle.click();
+            } else {
+                await expect(toggle).toBeHidden();
+            }
             const height = await sidebar.evaluate(el => el.offsetHeight);
             if (width <= 768) assert.ok(height < 1024, `Mobile sidebar: ${height}px`);
             else assert.equal(height, 1024);
@@ -323,15 +412,16 @@ test('Sizer GA workloads retain scoped caveats through Add, Edit and Delete', { 
         assert.deepEqual(listStyles[0], listStyles[2]);
         assert.deepEqual(listStyles[1], listStyles[2]);
         const latestRelease = changelog.locator('h4').first().locator('..');
-        await expect(latestRelease).toContainText('Version 0.23.12');
-        await expect(latestRelease).toContainText('December 15, 2026');
-        await expect(latestRelease).toContainText('PowerPoint exports');
-        await expect(latestRelease).toContainText('keyboard focus');
-        await expect(latestRelease).toContainText('outbound guide');
+        await expect(latestRelease).toContainText('Version 0.23.13');
+        await expect(latestRelease).toContainText('December 17, 2026');
+        await expect(latestRelease).toContainText('Sizer 3D racks');
+        await expect(latestRelease).toContainText('ARM fields');
+        await expect(latestRelease).toContainText('Outbound guide');
         const previousRelease = changelog.locator('h4').nth(1).locator('..');
-        await expect(previousRelease).toContainText('Version 0.23.11');
-        await expect(previousRelease).toContainText('December 14, 2026');
-        await expect(previousRelease).toContainText('rack-aware FC SAN');
+        await expect(previousRelease).toContainText('Version 0.23.12');
+        await expect(previousRelease).toContainText('December 15, 2026');
+        await expect(previousRelease).toContainText('PowerPoint exports');
+        await expect(changelog.locator('h4').nth(2).locator('..')).toContainText('rack-aware FC SAN');
         await expect(latestRelease).not.toContainText('Unreleased');
         await expect(changelog.getByRole('link', { name: '#326', exact: true }))
             .toHaveAttribute('href', 'https://github.com/Azure/odinforazurelocal/issues/326');
@@ -528,10 +618,7 @@ test('Sizer reserves ARB update memory once per instance through sizing and hand
         await page.getByRole('button', { name: /Configure in Designer/ }).click();
         await page.locator('#connectivity-choice-overlay').getByRole('button', { name: /^Connected/ }).click();
         await page.getByRole('button', { name: 'West Europe', exact: true }).click();
-        await page.waitForURL(/from=sizer/);
-        const skip = page.getByRole('button', { name: 'Skip', exact: true });
-        if (await skip.isVisible()) await skip.click();
-        await expect(page.locator('#sizer-import-banner')).toBeVisible();
+        await waitForDesignerHandoff(page);
         await page.getByRole('button', { name: '💾 Export', exact: true }).click();
         const designer = JSON.parse(await downloadText(page, page.getByRole('dialog').getByRole('button', { name: 'Export JSON', exact: true })));
         const notes = JSON.stringify(designer.state.sizerHardware.sizingNotes);
@@ -700,10 +787,7 @@ test('Disaggregated Sizer handoff initializes the witness from DA3', { timeout: 
         await page.getByRole('button', { name: /Configure in Designer/ }).click();
         await page.locator('#connectivity-choice-overlay').getByRole('button', { name: /^Connected/ }).click();
         await page.getByRole('button', { name: 'West Europe', exact: true }).click();
-        await page.waitForURL(/from=sizer/);
-        const skip = page.getByRole('button', { name: 'Skip', exact: true });
-        if (await skip.isVisible()) await skip.click();
-        await expect(page.locator('#sizer-import-banner')).toBeVisible();
+        await waitForDesignerHandoff(page);
         await expect(page.locator('#da3-scale-summary')).toContainText('Total: 8 machines');
         const cloud = page.locator('#step-3-5 .option-card[data-value="Cloud"]');
         const none = page.locator('#step-3-5 .option-card[data-value="NoWitness"]');
@@ -1240,10 +1324,7 @@ test('Sizer custom capacity and cache survive Hybrid, Mixed All-Flash and v5 JSO
         await page.getByRole('button', { name: /Configure in Designer/ }).click();
         await page.locator('#connectivity-choice-overlay').getByRole('button', { name: /^Connected/ }).click();
         await page.getByRole('button', { name: 'West Europe', exact: true }).click();
-        await page.waitForURL(/from=sizer/);
-        const skip = page.getByRole('button', { name: 'Skip', exact: true });
-        if (await skip.isVisible()) await skip.click();
-        await expect(page.locator('#sizer-import-banner')).toBeVisible();
+        await waitForDesignerHandoff(page);
         await page.getByRole('button', { name: '💾 Export', exact: true }).click();
         const designer = JSON.parse(await downloadText(page, page.getByRole('dialog').getByRole('button', { name: 'Export JSON', exact: true })));
         assert.equal(designer.state.sizerHardware.storage.diskConfig.cache.sizeGB, 1.6 * 1024);
@@ -1577,6 +1658,12 @@ test('ARM region validation and phase-specific downloads use the rendered choice
         await page.getByRole('button', { name: 'Skip', exact: true }).click();
         await loadTemplate(page, '2-Node Standard Cluster');
         const arm = await openOutput(page, '#generate-arm-btn');
+        const unbound = await arm.locator('input[id^="input-"], select[id^="input-"]').evaluateAll(fields =>
+            fields.filter(field => !field.labels.length).map(field => field.id));
+        assert.deepEqual(unbound, []);
+        await arm.locator('label[for="input-cluster-name"]').click();
+        await expect(arm.locator('#input-cluster-name')).toBeFocused();
+        await expect(arm.locator('meta[http-equiv="X-Content-Type-Options" i]')).toHaveCount(0);
         const location = arm.locator('#input-location');
         await expect(location.locator('option[value="usgovvirginia"]')).toHaveCount(0);
         await location.selectOption('');

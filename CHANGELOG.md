@@ -8,6 +8,15 @@ for the current release decision.
 
 ---
 
+## [0.23.13] - 2026-12-17
+
+### Fixed
+
+- **Sizer 3D racks** - Servers start at U1 without a SAN. Uplinks align with rotated racks and only connect to installed ToR switches. Used space counts the devices shown, including 5U SAN appliances and Fibre Channel switches. Rebuilding the scene releases old label textures and sprite materials.
+- **ARM** - Associated eleven field labels with their controls and removed the ineffective MIME meta element. Hosts must send `X-Content-Type-Options: nosniff` as an HTTP header.
+- **Outbound connectivity** - Copy buttons appear on keyboard focus and touch devices. The standalone mobile menu clears the navigation bar. Enlarged diagrams keep keyboard focus inside and return it on close. Print preview no longer overwrites diagram colours or borders.
+- **Test reporting** - NUnit failure messages preserve special characters. Updated the GitHub Actions test reporter to 3.3.1 (#342).
+
 ## [0.23.12] - 2026-12-15
 
 ### Fixed

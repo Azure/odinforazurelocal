@@ -796,8 +796,15 @@ p {
 }
 
 /* Image Modal/Lightbox */
+body:has(.image-modal[open]) {
+    overflow: hidden;
+}
+
 .image-modal {
     display: none;
+    max-width: none;
+    max-height: none;
+    border: none;
     position: fixed;
     top: 0;
     left: 0;
@@ -809,10 +816,10 @@ p {
     z-index: 1000;
     justify-content: center;
     align-items: center;
-    padding: 40px;
+    padding: min(5vw, 40px);
 }
 
-.image-modal.active {
+.image-modal[open] {
     display: flex;
 }
 
@@ -1104,6 +1111,7 @@ p {
 }
 
 .code-block {
+    position: relative;
     background: #0d0d0d;
     border: 1px solid var(--glass-border);
     border-radius: 12px;
@@ -1112,7 +1120,34 @@ p {
     overflow-x: auto;
 }
 
+.copy-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: var(--accent-blue);
+    color: var(--dark-text-primary);
+    border: none;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.code-block:hover .copy-btn,
+.code-block:focus-within .copy-btn {
+    opacity: 1;
+}
+
+@media (hover: none), (any-pointer: coarse) {
+    .copy-btn {
+        opacity: 1;
+    }
+}
+
 .code-block h4 {
+    padding-right: 80px;
     color: var(--text-secondary);
     margin-top: 0;
     margin-bottom: 16px;
@@ -2249,6 +2284,14 @@ a:hover {
     margin-top: 8px;
 }
 
+.menu-toggle {
+    top: 66px;
+}
+
+body.in-iframe .menu-toggle {
+    top: 10px;
+}
+
 /* When embedded inside an iframe (e.g. Designer Knowledge tab),
    remove top padding and reposition sidebar since top nav is hidden. */
 body.in-iframe {
@@ -2258,5 +2301,19 @@ body.in-iframe {
     body.in-iframe .sidebar {
         top: 0;
         height: 100vh;
+    }
+}
+
+@media print {
+    .content .diagram-container {
+        --text-primary: CanvasText;
+        background: Canvas;
+        border: 1px solid GrayText;
+        color: var(--text-primary);
+    }
+
+    .copy-btn,
+    .image-actions {
+        display: none;
     }
 }

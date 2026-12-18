@@ -57,7 +57,7 @@ Pages does not provide repository-level custom response headers.
 
 ### Application release numbering
 
-The accessibility and PowerPoint fixes use `0.23.12`. This is a
+The rack visualization and accessibility fixes use `0.23.13`. This is a
 one-release decision, not a commitment to legacy numbering or CalVer for the
 next release. Agree the next version with maintainers before stamping it.
 Preserve all published version strings.

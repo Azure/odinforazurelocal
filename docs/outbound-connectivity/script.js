@@ -74,31 +74,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const copyBtn = document.createElement('button');
         copyBtn.className = 'copy-btn';
         copyBtn.innerHTML = '📋 Copy';
-        copyBtn.style.cssText = `
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            background: #3a3a3a;
-            color: #fff;
-            border: none;
-            padding: 6px 12px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 0.8rem;
-            opacity: 0;
-            transition: opacity 0.2s ease;
-        `;
-
-        block.style.position = 'relative';
         block.appendChild(copyBtn);
-
-        block.addEventListener('mouseenter', () => {
-            copyBtn.style.opacity = '1';
-        });
-
-        block.addEventListener('mouseleave', () => {
-            copyBtn.style.opacity = '0';
-        });
 
         copyBtn.addEventListener('click', async () => {
             const code = block.querySelector('code');
@@ -135,15 +111,15 @@ document.addEventListener('DOMContentLoaded', function() {
     const sidebar = document.querySelector('.sidebar');
     const menuToggle = document.createElement('button');
     menuToggle.className = 'menu-toggle';
+    menuToggle.setAttribute('aria-label', 'Toggle guide navigation');
     menuToggle.innerHTML = '☰';
     menuToggle.style.cssText = `
         display: none;
         position: fixed;
-        top: 10px;
         left: 10px;
         z-index: 200;
-        background: var(--primary-color);
-        color: white;
+        background: var(--accent-blue);
+        color: var(--dark-text-primary);
         border: none;
         padding: 10px 15px;
         border-radius: 4px;
@@ -193,15 +169,16 @@ document.addEventListener('DOMContentLoaded', function() {
     // ============================================
 
     // Create the modal element
-    const modal = document.createElement('div');
+    const modal = document.createElement('dialog');
     modal.className = 'image-modal';
     modal.id = 'imageModal';
-    modal.style.cssText = 'display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 9999; justify-content: center; align-items: center; padding: 40px;';
+    modal.setAttribute('aria-labelledby', 'diagram-title');
+    modal.setAttribute('aria-modal', 'true');
     modal.innerHTML = `
         <div class="modal-content" style="position: relative; width: 90vw; height: 90vh; display: flex; flex-direction: column; align-items: center; justify-content: center;">
-            <button class="modal-close" title="Close" style="position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.1); color: white; cursor: pointer; font-size: 1.5rem; z-index: 10;">&times;</button>
+            <button class="modal-close" aria-label="Close diagram" title="Close" style="position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.1); color: white; cursor: pointer; font-size: 1.5rem; z-index: 10;">&times;</button>
             <div class="modal-image-wrapper" style="width: 85vw; height: 70vh; display: flex; align-items: center; justify-content: center; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); background: #1a1a2e; overflow: hidden;"></div>
-            <p class="modal-title" style="color: #a1a1aa; font-size: 0.9rem; margin-top: 12px;"></p>
+            <p class="modal-title" id="diagram-title" style="color: #a1a1aa; font-size: 0.9rem; margin-top: 12px;"></p>
             <div class="modal-actions" style="display: flex; gap: 16px; margin-top: 20px;">
                 <button class="modal-btn download" style="padding: 12px 24px; border-radius: 10px; border: none; background: linear-gradient(135deg, #10b981, #059669); color: white; cursor: pointer; font-size: 0.95rem; font-weight: 500;">
                     ⬇ Download SVG
@@ -221,6 +198,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const modalDownload = modal.querySelector('.modal-btn.download');
 
     let currentImageSrc = '';
+    let modalOpener;
 
     // Simple URL validation to prevent loading unsafe protocols
     function isSafeImageSrc(src) {
@@ -251,19 +229,19 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Close modal function
     function closeModal() {
-        modal.style.display = 'none';
-        modal.classList.remove('active');
-        document.body.style.overflow = '';
+        modal.close();
         modalImageWrapper.innerHTML = '';
+        modalOpener.focus({ preventScroll: true });
     }
 
     // Open modal function
-    function openModal(imgSrc, imgAlt) {
+    function openModal(imgSrc, imgAlt, opener) {
         if (!isSafeImageSrc(imgSrc)) {
             console.error('Blocked unsafe image source for modal:', imgSrc);
             return;
         }
         currentImageSrc = imgSrc;
+        modalOpener = opener;
         modalTitle.textContent = imgAlt || 'Diagram';
 
         // Clear previous content
@@ -273,6 +251,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (imgSrc.toLowerCase().endsWith('.svg') || imgSrc.toLowerCase().includes('.svg?')) {
             const obj = document.createElement('object');
             obj.type = 'image/svg+xml';
+            obj.tabIndex = -1;
             obj.data = imgSrc;
             obj.style.cssText = 'width: 100%; height: 100%;';
             const fallbackImg = document.createElement('img');
@@ -289,9 +268,8 @@ document.addEventListener('DOMContentLoaded', function() {
             modalImageWrapper.appendChild(img);
         }
 
-        modal.style.display = 'flex';
-        modal.classList.add('active');
-        document.body.style.overflow = 'hidden';
+        modal.showModal();
+        modalClose.focus();
         console.log('Modal opened for:', imgSrc);
     }
 
@@ -347,7 +325,7 @@ document.addEventListener('DOMContentLoaded', function() {
         expandBtn.addEventListener('click', function(e) {
             e.preventDefault();
             e.stopPropagation();
-            openModal(img.src, img.alt);
+            openModal(img.src, img.alt, expandBtn);
         });
 
         // Download button click handler
@@ -361,7 +339,7 @@ document.addEventListener('DOMContentLoaded', function() {
         img.style.cursor = 'pointer';
         img.addEventListener('click', function(e) {
             e.preventDefault();
-            openModal(img.src, img.alt);
+            openModal(img.src, img.alt, expandBtn);
         });
     });
 
@@ -375,10 +353,15 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    // ESC key to close
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape' && modal.classList.contains('active')) {
-            closeModal();
+    modal.addEventListener('cancel', e => {
+        e.preventDefault();
+        closeModal();
+    });
+
+    modal.addEventListener('keydown', e => {
+        if (e.key === 'Tab' && e.target === (e.shiftKey ? modalClose : modalCloseBtn)) {
+            e.preventDefault();
+            (e.shiftKey ? modalCloseBtn : modalClose).focus();
         }
     });
 
@@ -389,19 +372,4 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     console.log('Image modal functionality initialized');
-});
-
-// Print styles enhancement
-window.addEventListener('beforeprint', () => {
-    document.querySelectorAll('.diagram-container').forEach(container => {
-        container.style.background = '#ffffff';
-        container.style.border = '1px solid #ccc';
-    });
-});
-
-window.addEventListener('afterprint', () => {
-    document.querySelectorAll('.diagram-container').forEach(container => {
-        container.style.background = '#1b1b1f';
-        container.style.border = 'none';
-    });
 });

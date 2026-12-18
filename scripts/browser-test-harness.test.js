@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { startTestServer, collectBrowserTests } = require('./browser-test-harness.js');
+const { generateNUnitXML } = require('./run-tests.js');
 
 let browser;
 let server;
@@ -21,6 +22,22 @@ after(async () => {
     if (browser) await browser.close();
     if (server) await server.close();
     if (directory) await fs.rm(directory, { recursive: true, force: true });
+});
+
+test('NUnit failure diagnostics round-trip XML characters and literal entities', async () => {
+    const expected = '<tag> & "quotes"';
+    const actual = "]]> &lt; 'value'";
+    const xml = generateNUnitXML([{ name: 'comparison', passed: false, expected, actual }], 0, 1, 1);
+    const page = await browser.newPage();
+    try {
+        const diagnostics = await page.evaluate(source => {
+            const doc = new DOMParser().parseFromString(source, 'application/xml');
+            return ['message', 'stack-trace'].map(tag => doc.querySelector(`failure ${tag}`).textContent);
+        }, xml);
+        assert.deepEqual(diagnostics, [`Expected: ${expected}, Got: ${actual}`, `Expected: ${expected}\nActual: ${actual}`]);
+    } finally {
+        await page.close();
+    }
 });
 
 async function runFixture(script, timeout = 3000) {
