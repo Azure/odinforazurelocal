@@ -82,6 +82,14 @@ async function edit(input, value) {
     await input.press('Tab');
 }
 
+async function waitForDesignerHandoff(page) {
+    await page.waitForURL(/from=sizer/);
+    const guide = page.locator('#designer-onboarding-overlay');
+    await guide.getByRole('button', { name: 'Skip', exact: true }).click();
+    await expect(guide).toBeHidden();
+    await expect(page.locator('#sizer-import-banner')).toBeVisible();
+}
+
 async function openOutput(page, button) {
     const [output] = await Promise.all([page.waitForEvent('popup'), page.locator(button).click()]);
     await output.waitForLoadState();
@@ -610,10 +618,7 @@ test('Sizer reserves ARB update memory once per instance through sizing and hand
         await page.getByRole('button', { name: /Configure in Designer/ }).click();
         await page.locator('#connectivity-choice-overlay').getByRole('button', { name: /^Connected/ }).click();
         await page.getByRole('button', { name: 'West Europe', exact: true }).click();
-        await page.waitForURL(/from=sizer/);
-        const skip = page.getByRole('button', { name: 'Skip', exact: true });
-        if (await skip.isVisible()) await skip.click();
-        await expect(page.locator('#sizer-import-banner')).toBeVisible();
+        await waitForDesignerHandoff(page);
         await page.getByRole('button', { name: '💾 Export', exact: true }).click();
         const designer = JSON.parse(await downloadText(page, page.getByRole('dialog').getByRole('button', { name: 'Export JSON', exact: true })));
         const notes = JSON.stringify(designer.state.sizerHardware.sizingNotes);
@@ -782,10 +787,7 @@ test('Disaggregated Sizer handoff initializes the witness from DA3', { timeout: 
         await page.getByRole('button', { name: /Configure in Designer/ }).click();
         await page.locator('#connectivity-choice-overlay').getByRole('button', { name: /^Connected/ }).click();
         await page.getByRole('button', { name: 'West Europe', exact: true }).click();
-        await page.waitForURL(/from=sizer/);
-        const skip = page.getByRole('button', { name: 'Skip', exact: true });
-        if (await skip.isVisible()) await skip.click();
-        await expect(page.locator('#sizer-import-banner')).toBeVisible();
+        await waitForDesignerHandoff(page);
         await expect(page.locator('#da3-scale-summary')).toContainText('Total: 8 machines');
         const cloud = page.locator('#step-3-5 .option-card[data-value="Cloud"]');
         const none = page.locator('#step-3-5 .option-card[data-value="NoWitness"]');
@@ -1322,10 +1324,7 @@ test('Sizer custom capacity and cache survive Hybrid, Mixed All-Flash and v5 JSO
         await page.getByRole('button', { name: /Configure in Designer/ }).click();
         await page.locator('#connectivity-choice-overlay').getByRole('button', { name: /^Connected/ }).click();
         await page.getByRole('button', { name: 'West Europe', exact: true }).click();
-        await page.waitForURL(/from=sizer/);
-        const skip = page.getByRole('button', { name: 'Skip', exact: true });
-        if (await skip.isVisible()) await skip.click();
-        await expect(page.locator('#sizer-import-banner')).toBeVisible();
+        await waitForDesignerHandoff(page);
         await page.getByRole('button', { name: '💾 Export', exact: true }).click();
         const designer = JSON.parse(await downloadText(page, page.getByRole('dialog').getByRole('button', { name: 'Export JSON', exact: true })));
         assert.equal(designer.state.sizerHardware.storage.diskConfig.cache.sizeGB, 1.6 * 1024);
